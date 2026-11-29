@@ -17,6 +17,7 @@ import { TruckDiagnostics } from './core/TruckDiagnostics';
 import { GameClock } from './core/GameClock';
 import { RefuelInfo } from './core/RefuelInfo';
 import { TrafficFineAlert } from './core/TrafficFineInfo';
+import { RigInfo } from './pro/RigInfo';
 
 export const GADGET_REGISTRY: Record<string, GadgetComponent> = {
   'core:system-status': SystemStatus,
@@ -36,6 +37,7 @@ export const GADGET_REGISTRY: Record<string, GadgetComponent> = {
   'core:game-clock': GameClock,
   'core:refuel-info': RefuelInfo,
   'core:traffic-fine-alert': TrafficFineAlert,
+  'pro:rig-info': RigInfo,
 };
 
 interface PlaceholderProps {

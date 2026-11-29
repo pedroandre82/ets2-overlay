@@ -4,7 +4,7 @@ export const slotMapping: Record<string, string | null> = {
   'top-2': 'core:truck-diagnostics',
   'top-center': 'core:compass',
   'top-3': 'core:job-summary',
-  'top-4': 'core:trailer-info',
+  'top-4': 'pro:rig-info',
   'top-corner-right': 'core:system-status',
   'left-1': 'core:speed-alert',
   'left-2': 'core:cruise-control',
