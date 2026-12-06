@@ -24,4 +24,5 @@ export const slotMapping: Record<string, string | null> = {
   'bottom-3': null,
   'bottom-4': null,
   'bottom-corner-right': 'core:game-clock',
+  'slot-center-dev': 'dev:control-panel',
 };

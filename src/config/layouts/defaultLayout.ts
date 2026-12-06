@@ -44,5 +44,7 @@ export const defaultLayout: LayoutConfig = {
     { id: 'bottom-3', x: 960, y: 990, width: 400, height: 90 },
     { id: 'bottom-4', x: 1360, y: 990, width: 400, height: 90 },
     { id: 'bottom-corner-right', x: 1760, y: 990, width: 160, height: 90 },
+
+    { id: 'slot-center-dev', x: 160, y: 90, width: 1600, height: 900 },
   ],
 };

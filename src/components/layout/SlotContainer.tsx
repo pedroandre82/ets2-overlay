@@ -1,3 +1,5 @@
+// src/components/layout/SlotContainer.tsx
+
 'use client';
 
 import React from 'react';
@@ -24,7 +26,7 @@ export const SlotContainer: React.FC<SlotContainerProps> = ({ slot }) => {
         width: `${slot.width}px`,
         height: `${slot.height}px`,
       }}
-      className="box-border p-1"
+      className="box-border p-1 pointer-events-auto"
     >
       {GadgetComponent ? (
         <GadgetComponent data={data} isDemoMode={isDemoMode} />
