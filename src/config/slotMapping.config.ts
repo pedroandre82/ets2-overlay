@@ -4,7 +4,8 @@ export const slotMapping: Record<string, string | null> = {
   'top-2': 'core:truck-diagnostics',
   'top-center': 'core:compass',
   'top-3': 'core:job-summary',
-  'top-4': 'pro:rig-info',
+  // 'top-4': 'pro:rig-info',
+  'top-4': null,
   'top-corner-right': 'core:system-status',
   'left-1': 'core:speed-alert',
   'left-2': 'core:cruise-control',
@@ -24,5 +25,6 @@ export const slotMapping: Record<string, string | null> = {
   'bottom-3': null,
   'bottom-4': null,
   'bottom-corner-right': 'core:game-clock',
-  'slot-center-dev': 'dev:control-panel',
+  // 'slot-center-dev': 'dev:control-panel',
+  'slot-center-dev': null,
 };

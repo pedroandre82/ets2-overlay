@@ -2,253 +2,367 @@
 
 import React, { useMemo } from 'react';
 import { GadgetProps } from '@/types/gadget';
-import { NormalizedTelemetryData, WheelData, TrailerData } from '@/adapters/telemetryAdapter';
+import { EditableRigState } from '@/components/gadgets/dev/DevControlPanel';
 
-// ============================================================================
-// CONFIGURAÇÃO DO GADGET (SLOT 360x90px)
-// ============================================================================
-// Valor de dano/desgaste que preenche 100% da barra gráfica (padrão: 30%)
-const MAX_WEAR_SCALE = 30;
+interface ProcessedAxle {
+  id: string;
+  globalZ: number;
+  positionY: number;
+  radius: number;
+  lifted: boolean;
+  steerable: boolean;
+  powered: boolean;
+}
 
-interface RigData {
-  truckBrand: string;
-  truckName: string;
-  truckLicensePlate: string;
-  truckLicensePlateCountryId: string;
-  wearEnginePct: number;
-  wearTransmissionPct: number;
-  wearCabinPct: number;
-  wearChassisPct: number;
-  wearWheelsPct: number;
-  liftAxle: boolean;
-  truckWheels: WheelData[];
-  trailers: TrailerData[];
+interface ProcessedUnit {
+  type: 'TRUCK' | 'TRAILER';
+  label: string;
+  minZ: number;
+  maxZ: number;
+  axles: ProcessedAxle[];
 }
 
 export const RigInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
-  // Estado simulado para o Modo DEMO
-  const demoData: RigData = {
-    truckBrand: 'Volvo',
-    truckName: 'FH6',
-    truckLicensePlate: 'MX62 SGK',
-    truckLicensePlateCountryId: 'uk',
-    wearEnginePct: 2,
-    wearTransmissionPct: 1,
-    wearCabinPct: 0,
-    wearChassisPct: 4,
-    wearWheelsPct: 18,
-    liftAxle: false,
-    truckWheels: [
-      { radius: 0.5, positionX: -1, positionY: 0, positionZ: -1.7, suspDeflection: 0, velocity: 0, steering: 0, rotation: 0, lift: 0, liftOffset: 0, steerable: true, simulated: true, powered: false, liftable: false, onGround: true, substance: 1 },
-      { radius: 0.5, positionX: 1, positionY: 0, positionZ: -1.7, suspDeflection: 0, velocity: 0, steering: 0, rotation: 0, lift: 0, liftOffset: 0, steerable: true, simulated: true, powered: false, liftable: false, onGround: true, substance: 1 },
-      { radius: 0.5, positionX: -1, positionY: 0, positionZ: 1.4, suspDeflection: 0, velocity: 0, steering: 0, rotation: 0, lift: 0, liftOffset: 0, steerable: false, simulated: true, powered: true, liftable: false, onGround: true, substance: 1 },
-      { radius: 0.5, positionX: 1, positionY: 0, positionZ: 1.4, suspDeflection: 0, velocity: 0, steering: 0, rotation: 0, lift: 0, liftOffset: 0, steerable: false, simulated: true, powered: true, liftable: false, onGround: true, substance: 1 },
-      { radius: 0.5, positionX: -1, positionY: 0, positionZ: 2.7, suspDeflection: 0, velocity: 0, steering: 0, rotation: 0, lift: 0, liftOffset: 0, steerable: false, simulated: true, powered: false, liftable: true, onGround: true, substance: 1 },
-      { radius: 0.5, positionX: 1, positionY: 0, positionZ: 2.7, suspDeflection: 0, velocity: 0, steering: 0, rotation: 0, lift: 0, liftOffset: 0, steerable: false, simulated: true, powered: false, liftable: true, onGround: true, substance: 1 },
-    ],
-    trailers: [
-      {
-        attached: true,
-        id: 'vehicle.scs.lowbed',
-        brand: '', brandId: 'scs', name: 'LWB', bodyType: 'lowbed', chainType: 'single',
-        licensePlate: 'ZM 78 46', licensePlateCountry: 'Denmark', licensePlateCountryId: 'denmark',
-        wearChassis: 0, wearWheels: 8, wearBody: 0, cargoDamage: 0, wheelCount: 6, worldX: 0, worldY: 0, worldZ: 0,
-      },
-    ],
-  };
+  // --------------------------------------------------------------------------
+  // 1. PROCESSAMENTO ESTRITO DOS DADOS (SEM NUMEROS FANTASMA)
+  // --------------------------------------------------------------------------
+  const parsedRig = useMemo<EditableRigState | null>(() => {
+    if (!data) return null;
 
-  const telemetryData = data as NormalizedTelemetryData | undefined;
+    // Se os dados vierem do DevControlPanel (SNAPSHOT)
+    if ('truckAxles' in (data as any)) {
+      const snap = data as EditableRigState;
+      if (!snap.truckAxles || snap.truckAxles.length === 0) return null;
+      return snap;
+    }
 
-  const currentData: RigData = isDemoMode
-    ? demoData
-    : {
-        truckBrand: telemetryData?.truckBrand ?? 'Truck',
-        truckName: telemetryData?.truckName ?? '',
-        truckLicensePlate: telemetryData?.truckLicensePlate ?? '',
-        truckLicensePlateCountryId: telemetryData?.truckLicensePlateCountryId ?? 'eu',
-        wearEnginePct: telemetryData?.wearEnginePct ?? 0,
-        wearTransmissionPct: telemetryData?.wearTransmissionPct ?? 0,
-        wearCabinPct: telemetryData?.wearCabinPct ?? 0,
-        wearChassisPct: telemetryData?.wearChassisPct ?? 0,
-        wearWheelsPct: telemetryData?.wearWheelsPct ?? 0,
-        liftAxle: telemetryData?.liftAxle ?? false,
-        truckWheels: telemetryData?.truckWheels ?? [],
-        trailers: telemetryData?.trailers ?? [],
-      };
+    // Se vier da Telemetria (LIVE)
+    const tel = data as any;
 
-  // Reboques acoplados
-  const attachedTrailers = useMemo(
-    () => currentData.trailers.filter((t) => t.attached),
-    [currentData.trailers]
-  );
-  const mainTrailer = attachedTrailers[0];
+    if (tel.truckHookPositionZ === undefined || tel.truckHookPositionZ === null) return null;
+    if (!tel.truckWheelPositionZ || !Array.isArray(tel.truckWheelPositionZ)) return null;
 
-  // Verifica se há eixos elevados no conjunto
-  const hasLiftedAxle = useMemo(() => {
-    const truckLifted = currentData.truckWheels.some((w) => (w.lift ?? 0) > 0.1 || (!w.onGround && w.liftable));
-    return truckLifted || currentData.liftAxle;
-  }, [currentData.truckWheels, currentData.liftAxle]);
+    // Quantidade de rodas vinda diretamente da telemetria (sem fallbacks numéricos)
+    const wheelCount = tel.truckWheelCount ?? tel.truckWheels?.length;
+    if (!wheelCount) return null;
 
-  // Função para renderizar as barras de desgaste ajustadas para a altura de 90px
-  const renderWearBar = (label: string, pct: number) => {
-    const fillWidth = Math.min(100, Math.round((pct / MAX_WEAR_SCALE) * 100));
-    const isCritical = pct >= 15;
+    const truckAxles = [];
+    for (let i = 0; i < Math.min(wheelCount, tel.truckWheelPositionZ.length); i += 2) {
+      const zVal = tel.truckWheelPositionZ[i];
+      const rad = Array.isArray(tel.truckWheelRadius) ? tel.truckWheelRadius[i] : tel.truckWheelRadius;
+      
+      // Lift direto sem wheelOnGround
+      const isLifted = Boolean(tel.truckWheelLifted?.[i] || (tel.truckWheels?.[i]?.lift ?? 0) > 0.1);
+      const isSteerable = Boolean(tel.truckWheelSteerable?.[i] ?? tel.truckWheels?.[i]?.steerable);
+      const isPowered = Boolean(tel.truckWheelPowered?.[i] ?? tel.truckWheels?.[i]?.powered);
 
+      truckAxles.push({
+        id: i / 2,
+        positionZ: Number(zVal),
+        radius: Number(rad),
+        lift: isLifted,
+        steerable: isSteerable,
+        powered: isPowered,
+      });
+    }
+
+    const rawTrailers = tel.trailers ?? (tel.trailer ? [tel.trailer] : []);
+    const trailers = rawTrailers
+      .filter((tr: any) => tr.attached !== false)
+      .map((tr: any, idx: number) => {
+        const trWheelZ: number[] = tr.wheelPositionZ ?? [];
+        const count = tr.wheelCount ?? trWheelZ.length;
+        const trAxles = [];
+
+        for (let i = 0; i < Math.min(count, trWheelZ.length); i += 2) {
+          const rad = Array.isArray(tr.wheelRadius) ? tr.wheelRadius[i] : tr.wheelRadius;
+          const isLifted = Boolean(tr.wheelLifted?.[i] || (tr.wheels?.[i]?.lift ?? 0) > 0.1);
+
+          trAxles.push({
+            id: i / 2,
+            positionZ: Number(trWheelZ[i]),
+            radius: Number(rad),
+            lift: isLifted,
+          });
+        }
+
+        return {
+          id: `trailer-${idx}`,
+          hookPositionZ: tr.hookPositionZ !== undefined ? Number(tr.hookPositionZ) : null,
+          worldX: tr.worldX,
+          worldY: tr.worldY,
+          worldZ: tr.worldZ,
+          axles: trAxles,
+        };
+      });
+
+    return {
+      truckHookPositionZ: Number(tel.truckHookPositionZ),
+      truckAxles,
+      trailers,
+    };
+  }, [data]);
+
+  // --------------------------------------------------------------------------
+  // 2. GEOMETRIA E CÁLCULO DE DISTÂNCIA DE ACOPLAMENTO
+  // --------------------------------------------------------------------------
+  const geometry = useMemo(() => {
+    if (!parsedRig || !parsedRig.truckAxles || parsedRig.truckAxles.length === 0) return null;
+
+    const units: ProcessedUnit[] = [];
+
+    // CAMINHÃO
+    const truckAxlesProcessed: ProcessedAxle[] = parsedRig.truckAxles
+      .filter((a) => a.positionZ !== null && a.radius !== null)
+      .map((a, idx) => ({
+        id: `truck-axle-${idx}`,
+        globalZ: a.positionZ!,
+        positionY: a.lift ? -0.12 : 0,
+        radius: a.radius!,
+        lifted: a.lift,
+        steerable: Boolean(a.steerable),
+        powered: Boolean(a.powered),
+      }));
+
+    if (truckAxlesProcessed.length === 0) return null;
+
+    const truckMinZ = Math.min(...truckAxlesProcessed.map((a) => a.globalZ)) - 1.0;
+    const truckMaxZ = parsedRig.truckHookPositionZ ?? Math.max(...truckAxlesProcessed.map((a) => a.globalZ)) + 0.5;
+
+    units.push({
+      type: 'TRUCK',
+      label: 'TRUCK',
+      minZ: truckMinZ,
+      maxZ: truckMaxZ,
+      axles: truckAxlesProcessed,
+    });
+
+    // REBOQUES COM CÁLCULO DE DISTÂNCIA 3D PARA ACOPLAMENTO MULTI-TRAILER
+    let previousTrailerOriginZ = 0;
+
+    parsedRig.trailers.forEach((tr, trIdx) => {
+      let trailerGlobalOriginZ = 0;
+
+      if (trIdx === 0) {
+        // Primeiro reboque cola no pino de engate da quinta-roda do caminhão
+        const hookOffsetZ = tr.hookPositionZ ?? 0;
+        trailerGlobalOriginZ = (parsedRig.truckHookPositionZ ?? 0) - hookOffsetZ;
+      } else {
+        // Reboques secundários (Trailer 1, 2...): Usa a distância entre coordenadas do mundo (worldX,Y,Z) se disponível
+        const prevTr = parsedRig.trailers[trIdx - 1] as any;
+        const currentTr = tr as any;
+
+        if (
+          prevTr?.worldX !== undefined &&
+          prevTr?.worldZ !== undefined &&
+          currentTr?.worldX !== undefined &&
+          currentTr?.worldZ !== undefined
+        ) {
+          const dx = currentTr.worldX - prevTr.worldX;
+          const dy = (currentTr.worldY ?? 0) - (prevTr.worldY ?? 0);
+          const dz = currentTr.worldZ - prevTr.worldZ;
+          const dist3D = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+          trailerGlobalOriginZ = previousTrailerOriginZ + dist3D;
+        } else {
+          // Fallback para dev hub se não houver worldZ: encadeia pelo último eixo + offset do kingpin
+          const hookOffsetZ = tr.hookPositionZ ?? 0;
+          trailerGlobalOriginZ = previousTrailerOriginZ + 8.521 - hookOffsetZ;
+        }
+      }
+
+      previousTrailerOriginZ = trailerGlobalOriginZ;
+
+      const trailerAxlesProcessed: ProcessedAxle[] = tr.axles
+        .filter((a) => a.positionZ !== null && a.radius !== null)
+        .map((a, aIdx) => ({
+          id: `tr-${trIdx}-axle-${aIdx}`,
+          globalZ: trailerGlobalOriginZ + a.positionZ!,
+          positionY: a.lift ? -0.12 : 0,
+          radius: a.radius!,
+          lifted: a.lift,
+          steerable: Boolean(a.steerable),
+          powered: Boolean(a.powered),
+        }));
+
+      const trMinZ = trailerGlobalOriginZ + (tr.hookPositionZ ?? 0);
+      const trMaxZ =
+        trailerAxlesProcessed.length > 0
+          ? Math.max(...trailerAxlesProcessed.map((a) => a.globalZ)) + 0.8
+          : trailerGlobalOriginZ + 6.0;
+
+      units.push({
+        type: 'TRAILER',
+        label: `TRAILER ${trIdx + 1}`,
+        minZ: trMinZ,
+        maxZ: trMaxZ,
+        axles: trailerAxlesProcessed,
+      });
+    });
+
+    const globalMinZ = Math.min(...units.map((u) => u.minZ));
+    const globalMaxZ = Math.max(...units.map((u) => u.maxZ));
+    const totalLengthMeters = Math.max(1, globalMaxZ - globalMinZ);
+    const hasAnyLifted = units.some((u) => u.axles.some((a) => a.lifted));
+
+    return {
+      units,
+      globalMinZ,
+      globalMaxZ,
+      totalLengthMeters,
+      hasAnyLifted,
+      trailerCount: parsedRig.trailers.length,
+    };
+  }, [parsedRig]);
+
+  if (!geometry) {
     return (
-      <div className="flex items-center gap-1 text-[6.5px] font-bold leading-none">
-        <span className="text-slate-400 w-4 shrink-0 uppercase">{label}</span>
-        <div className="flex-1 h-1 bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
-          <div
-            className={`h-full transition-all duration-300 ${
-              isCritical ? 'bg-red-500' : 'bg-cyan-400'
-            }`}
-            style={{ width: `${fillWidth}%` }}
-          />
-        </div>
-        <span className={`w-4 text-right font-mono ${isCritical ? 'text-red-400' : 'text-slate-300'}`}>
-          {pct}%
-        </span>
+      <div className="w-full h-full bg-slate-900/90 border border-slate-800 rounded p-2 flex items-center justify-center font-mono text-[10px] text-amber-500">
+        ⚠️ AGUARDANDO DADOS (Carregue um arquivo no Dev Hub ou inicie a telemetria)
       </div>
     );
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. RENDERIZADOR SVG (360x90px)
+  // --------------------------------------------------------------------------
+  const SVG_WIDTH = 340;
+  const SVG_HEIGHT = 65;
+  const PADDING_X = 10;
+  const GROUND_Y = 52;
+
+  const pxPerMeter = SVG_WIDTH / geometry.totalLengthMeters;
+
+  const toSvgX = (metersZ: number) => PADDING_X + (metersZ - geometry.globalMinZ) * pxPerMeter;
+
+  const toSvgY = (metersY: number, radiusMeters: number) => {
+    const radiusPx = Math.max(3, radiusMeters * pxPerMeter);
+    return {
+      centerY: GROUND_Y - radiusPx + metersY * pxPerMeter * 2,
+      radiusPx,
+    };
   };
 
   return (
-    <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-1 flex items-center justify-between select-none relative overflow-hidden backdrop-blur-sm font-mono">
-      {/* Badge DEMO */}
-      {isDemoMode && (
-        <span className="absolute top-0.5 right-1 text-[6.5px] font-bold bg-amber-500/20 text-amber-400 px-1 rounded border border-amber-500/30 z-10">
-          DEMO
-        </span>
-      )}
-
-      {/* COLUNA ESQUERDA: CAMINHÃO */}
-      <div className="w-[30%] h-full flex flex-col justify-between border-r border-slate-800/80 pr-1">
-        <div>
-          <div className="flex items-baseline gap-1 truncate">
-            <span className="text-[9px] font-black text-slate-100 uppercase">{currentData.truckBrand}</span>
-            <span className="text-[7.5px] font-bold text-cyan-400 truncate">{currentData.truckName}</span>
-          </div>
-
-          {/* Placa do Caminhão */}
-          {currentData.truckLicensePlate && (
-            <div className="inline-flex items-center gap-0.5 bg-slate-950 border border-slate-700/80 rounded px-1 py-0.2 mt-0.5">
-              <span className="text-[5.5px] font-bold bg-blue-600 text-white px-0.5 rounded-sm uppercase">
-                {currentData.truckLicensePlateCountryId || 'EU'}
-              </span>
-              <span className="text-[6.5px] font-extrabold text-slate-200 tracking-wider">
-                {currentData.truckLicensePlate}
-              </span>
-            </div>
-          )}
+    <div className="w-full h-full bg-slate-950/90 border border-slate-800 rounded p-1.5 flex flex-col justify-between select-none relative overflow-hidden backdrop-blur-md font-mono">
+      {/* CABEÇALHO */}
+      <div className="flex items-center justify-between text-[7.5px] font-bold text-slate-400 px-1 border-b border-slate-800/60 pb-0.5">
+        <div className="flex items-center gap-1.5">
+          <span className="text-cyan-400 font-black">RIG DIAGRAM</span>
+          <span className="text-slate-600">|</span>
+          <span className="text-slate-300">
+            {geometry.trailerCount === 0
+              ? 'SOLO TRUCK'
+              : geometry.trailerCount === 1
+              ? 'SINGLE TRAILER'
+              : `DOUBLE RIG (${geometry.trailerCount} TRAILERS)`}
+          </span>
         </div>
 
-        {/* 5 Barras de Desgaste do Caminhão */}
-        <div className="space-y-0.5">
-          {renderWearBar('ENG', currentData.wearEnginePct)}
-          {renderWearBar('TRN', currentData.wearTransmissionPct)}
-          {renderWearBar('CAB', currentData.wearCabinPct)}
-          {renderWearBar('CHS', currentData.wearChassisPct)}
-          {renderWearBar('WHL', currentData.wearWheelsPct)}
-        </div>
-      </div>
-
-      {/* COLUNA CENTRAL: ESQUEMA VISUAL 2D */}
-      <div className="w-[40%] h-full flex flex-col justify-between items-center px-1 border-r border-slate-800/80">
-        <div className="h-2.5 flex items-center justify-center">
-          {hasLiftedAxle && (
-            <span className="text-[6px] font-extrabold bg-amber-500/20 text-amber-300 px-1 py-0.1 rounded border border-amber-500/40">
-              LIFTED
+        <div className="flex items-center gap-2">
+          {geometry.hasAnyLifted && (
+            <span className="text-[6.5px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/40 px-1 rounded animate-pulse">
+              LIFTED AXLE
             </span>
           )}
-        </div>
-
-        <div className="w-full flex-1 flex items-center justify-center my-0.5">
-          <svg viewBox="0 0 160 45" className="w-full h-full max-h-[42px]">
-            {/* Cabine */}
-            <path
-              d="M 5 15 L 18 15 L 18 33 L 5 33 C 2 33 2 15 5 15 Z"
-              fill="none"
-              stroke="#94a3b8"
-              strokeWidth="1.2"
-            />
-
-            {/* Rodas do Caminhão */}
-            <circle cx="8" cy="35" r="3" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1" />
-            <circle cx="28" cy="35" r="3" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1" />
-            <circle cx="36" cy="35" r="3" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1" />
-
-            {/* Reboque */}
-            {mainTrailer ? (
-              <g>
-                <line x1="38" y1="28" x2="45" y2="28" stroke="#64748b" strokeWidth="1.5" />
-
-                <rect
-                  x="45"
-                  y="15"
-                  width="105"
-                  height="18"
-                  rx="1"
-                  fill="none"
-                  stroke="#94a3b8"
-                  strokeWidth="1.2"
-                />
-
-                <circle
-                  cx="120"
-                  cy={hasLiftedAxle ? '32' : '35'}
-                  r="3"
-                  fill="#1e293b"
-                  stroke={hasLiftedAxle ? '#f59e0b' : '#cbd5e1'}
-                  strokeWidth="1"
-                />
-                <circle cx="132" cy="35" r="3" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1" />
-                <circle cx="144" cy="35" r="3" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1" />
-              </g>
-            ) : (
-              <text x="80" y="27" textAnchor="middle" fill="#64748b" fontSize="7" fontWeight="bold">
-                NO TRAILER
-              </text>
-            )}
-          </svg>
-        </div>
-
-        <div className="text-[6.5px] font-bold text-slate-500 uppercase">
-          {mainTrailer ? (attachedTrailers.length > 1 ? 'DOUBLE RIG' : 'SINGLE RIG') : 'SOLO TRUCK'}
+          <span className="text-slate-500">{geometry.totalLengthMeters.toFixed(1)}m</span>
         </div>
       </div>
 
-      {/* COLUNA DIREITA: REBOQUE & CARGA */}
-      <div className="w-[30%] h-full flex flex-col justify-between pl-1">
-        <div>
-          <div className="text-[8.5px] font-black text-slate-200 uppercase truncate">
-            {mainTrailer ? mainTrailer.bodyType || mainTrailer.name || 'TRAILER' : 'NO REBOQUE'}
-          </div>
+      {/* SVG DESENHO */}
+      <div className="w-full flex-1 flex items-center justify-center my-0.5">
+        <svg viewBox={`0 0 ${SVG_WIDTH + PADDING_X * 2} ${SVG_HEIGHT}`} className="w-full h-full max-h-[58px]">
+          {/* Asfalto */}
+          <line
+            x1={PADDING_X - 5}
+            y1={GROUND_Y}
+            x2={SVG_WIDTH + PADDING_X + 5}
+            y2={GROUND_Y}
+            stroke="#334155"
+            strokeWidth="1"
+            strokeDasharray="4 2"
+          />
 
-          {/* Placas dos Reboques */}
-          {attachedTrailers.length > 0 ? (
-            <div className="space-y-0.5 mt-0.5">
-              {attachedTrailers.map((tr, idx) => (
-                <div key={idx} className="inline-flex items-center gap-0.5 bg-slate-950 border border-slate-700/80 rounded px-1 py-0.2 block w-fit">
-                  <span className="text-[5.5px] font-bold bg-blue-600 text-white px-0.5 rounded-sm uppercase">
-                    {tr.licensePlateCountryId || 'EU'}
-                  </span>
-                  <span className="text-[6.5px] font-extrabold text-slate-200 tracking-wider">
-                    {tr.licensePlate || 'NO PLATE'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <span className="text-[6.5px] text-slate-600 font-bold block mt-0.5">--</span>
-          )}
-        </div>
+          {geometry.units.map((unit, uIdx) => {
+            const startX = toSvgX(unit.minZ);
+            const endX = toSvgX(unit.maxZ);
+            const chassisY = GROUND_Y - 14;
 
-        {/* 3 Barras de Desgaste do Reboque */}
-        <div className="space-y-0.5">
-          {renderWearBar('BDY', mainTrailer?.wearBody ?? 0)}
-          {renderWearBar('CHS', mainTrailer?.wearChassis ?? 0)}
-          {renderWearBar('WHL', mainTrailer?.wearWheels ?? 0)}
+            return (
+              <g key={`unit-${uIdx}`}>
+                <line
+                  x1={startX}
+                  y1={chassisY}
+                  x2={endX}
+                  y2={chassisY}
+                  stroke={unit.type === 'TRUCK' ? '#38bdf8' : '#34d399'}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+
+                {unit.axles.map((axle) => {
+                  const cx = toSvgX(axle.globalZ);
+                  const { centerY, radiusPx } = toSvgY(axle.positionY, axle.radius);
+
+                  let strokeColor = '#94a3b8';
+                  let fillColor = '#0f172a';
+
+                  if (axle.lifted) {
+                    strokeColor = '#f59e0b';
+                    fillColor = '#451a03';
+                  } else if (axle.steerable) {
+                    strokeColor = '#38bdf8';
+                  } else if (axle.powered) {
+                    strokeColor = '#818cf8';
+                  }
+
+                  return (
+                    <g key={axle.id}>
+                      <line
+                        x1={cx}
+                        y1={chassisY}
+                        x2={cx}
+                        y2={centerY}
+                        stroke={axle.lifted ? '#f59e0b' : '#475569'}
+                        strokeWidth="1"
+                        strokeDasharray={axle.lifted ? '1 1' : 'none'}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={centerY}
+                        r={radiusPx}
+                        fill={fillColor}
+                        stroke={strokeColor}
+                        strokeWidth={axle.lifted ? '1.5' : '1.2'}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={centerY}
+                        r={Math.max(1.2, radiusPx * 0.35)}
+                        fill={axle.powered ? strokeColor : '#475569'}
+                      />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="flex items-center justify-between text-[6.5px] text-slate-500 border-t border-slate-900 pt-0.5">
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" /> STEER
+          </span>
+          <span className="flex items-center gap-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 inline-block" /> DRIVE
+          </span>
+          <span className="flex items-center gap-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" /> LIFT
+          </span>
         </div>
+        <span>SCALE: AUTO-FIT</span>
       </div>
     </div>
   );
