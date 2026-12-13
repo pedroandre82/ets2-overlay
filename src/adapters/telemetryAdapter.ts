@@ -3,67 +3,245 @@
  * Base de Dados Imutável para Gadgets do Overlay
  */
 
+// ============================================================================
+// 1. ESTRUTURA DAS RODAS (WheelData)
+// ============================================================================
 export interface WheelData {
-  radius: number;
-  positionX: number;
-  positionY: number;
-  positionZ: number;
-  suspDeflection: number;
-  velocity: number;
-  steering: number;
-  rotation: number;
-  lift: number;
-  liftOffset: number;
-  steerable: boolean;
+  index: number;
   simulated: boolean;
   powered: boolean;
   liftable: boolean;
   onGround: boolean;
+  steerable: boolean;
   substance: number;
+  radius: number; // em metros (m)
+  positionX: number; // coordenada local (m)
+  positionY: number; // coordenada local (m)
+  positionZ: number; // coordenada local (m)
+  suspDeflection: number; // deflexão da suspensão (m)
+  velocity: number; // velocidade angular da roda
+  steering: number; // ângulo de esterço (rad/graus)
+  rotation: number; // rotação acumulada
+  lift: number; // fator de elevação (0.0 a 1.0)
+  liftOffset: number; // deslocamento vertical quando elevada (m)
 }
 
+// ============================================================================
+// 2. ESTRUTURA DOS REBOQUES (TrailerData)
+// ============================================================================
 export interface TrailerData {
+  index: number;
   attached: boolean;
+
+  // Identificação
   id: string;
-  brand: string;
   brandId: string;
+  brand: string;
   name: string;
   bodyType: string;
   chainType: string;
+  cargoAcessoryId: string;
   licensePlate: string;
   licensePlateCountry: string;
   licensePlateCountryId: string;
+
+  // Desgaste e dano (fator de 0.0 a 1.0)
   wearChassis: number;
   wearWheels: number;
   wearBody: number;
   cargoDamage: number;
-  wheelCount: number;
+
+  // Posição do pino de engate (Kingpin em coordenadas locais)
+  hookPositionX: number;
+  hookPositionY: number;
+  hookPositionZ: number;
+
+  // Posição e orientação absoluta (Mundo 3D)
   worldX: number;
   worldY: number;
   worldZ: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+
+  // Velocidades
+  linearVelocityX: number;
+  linearVelocityY: number;
+  linearVelocityZ: number;
+  angularVelocityX: number;
+  angularVelocityY: number;
+  angularVelocityZ: number;
+
+  // Acelerações
+  linearAccelerationX: number;
+  linearAccelerationY: number;
+  linearAccelerationZ: number;
+  angularAccelerationX: number;
+  angularAccelerationY: number;
+  angularAccelerationZ: number;
+
+  // Rodas truncadas do reboque
+  wheelCount: number;
+  wheels: WheelData[];
 }
 
-export interface NormalizedTelemetryData {
-  // 1. Sessão & Metadados
-  serverConnected: boolean;
-  gameConnected: boolean;
-  gamePaused: boolean;
-  gameScale: number;
-  gameVersion: string;
-  telemetryPluginRevision: number;
-  simulationTime: number;
-  renderTime: number;
-  multiplayerTimeOffset: number;
-  timeAbs: number;
+// ============================================================================
+// 3. ESTRUTURA DO CAMINHÃO (TruckData)
+// ============================================================================
+export interface TruckData {
+  // --- Identificação & Licença ---
+  id: string;
+  brandId: string;
+  brand: string;
+  name: string;
+  licensePlate: string;
+  licensePlateCountryId: string;
+  licensePlateCountry: string;
 
-  // 2. Física & Vetores de Aceleração/Orientação
-  accelerationX: number; // m/s²
-  accelerationY: number; // m/s²
-  accelerationZ: number; // m/s²
-  gForceX: number;
-  gForceY: number;
-  gForceZ: number;
-  gForceTotal: number;
+  // --- Especificações Fixas / Constantes do Veículo ---
+  wheelCount: number;
+  engineRpmMax: number;
+  gears: number;
+  gearsReverse: number;
+  retarderStepCount: number;
+  selectorCount: number;
+  shifterType: string;
+  gearDifferential: number;
+  gearRatiosForward: number[];
+  gearRatiosReverse: number[];
+
+  // Capacidades & Fatores de Alerta
+  fuelCapacity: number; // litros
+  fuelWarningFactor: number;
+  adblueCapacity: number; // litros
+  adblueWarningFactor: number;
+  airPressureWarningFactor: number;
+  airPressureEmergencyFactor: number;
+  oilPressureWarningFactor: number;
+  waterTemperatureWarningFactor: number;
+  batteryVoltageWarningFactor: number;
+
+  // --- Status & Dinâmica em Tempo Real ---
+  speed: number; // em metros por segundo (m/s)
+  engineRpm: number;
+  odometer: number; // em quilômetros (km)
+  gear: number;
+  gearDashboard: number;
+  electricEnabled: boolean;
+  engineEnabled: boolean;
+
+  // Controles de Voo / Condução
+  cruiseControl: boolean;
+  cruiseControlSpeed: number; // m/s
+  wipers: boolean;
+  parkBrake: boolean;
+  motorBrake: boolean;
+  retarderBrake: number;
+  differentialLock: boolean;
+  liftAxle: boolean;
+  liftAxleIndicator: boolean;
+
+  // Câmbio Manual / H-Shifter
+  shifterSlot: number;
+  hshifterPosition: number[];
+  hshifterBitmask: number[];
+  hshifterResulting: number[];
+  shifterToggle: boolean[];
+
+  // Entradas de Controle (Pedais e Volante)
+  userSteer: number;
+  userThrottle: number;
+  userBrake: number;
+  userClutch: number;
+  gameSteer: number;
+  gameThrottle: number;
+  gameBrake: number;
+  gameClutch: number;
+
+  // Fluidos, Pressões e Sensores
+  fuel: number; // litros
+  fuelAvgConsumption: number; // L/100km
+  fuelRange: number; // km
+  fuelWarning: boolean;
+  adblue: number; // litros
+  adblueWarning: boolean;
+  airPressure: number; // psi / bar conforme SDK
+  airPressureWarning: boolean;
+  airPressureEmergency: boolean;
+  brakeTemperature: number; // °C
+  oilPressure: number;
+  oilTemperature: number; // °C
+  oilPressureWarning: boolean;
+  waterTemperature: number; // °C
+  waterTemperatureWarning: boolean;
+  batteryVoltage: number; // Volts (V)
+  batteryVoltageWarning: boolean;
+
+  // --- Iluminação & Painel ---
+  lightsDashboard: number;
+  lightsAuxFront: number; // 0=Off, 1=Dimmed, 2=Full
+  lightsAuxRoof: number; // 0=Off, 1=Dimmed, 2=Full
+  lightsParking: boolean;
+  lightsBeamLow: boolean;
+  lightsBeamHigh: boolean;
+  lightsBeacon: boolean;
+  lightsBrake: boolean;
+  lightsReverse: boolean;
+  lightsHazard: boolean;
+  blinkerLeftActive: boolean;
+  blinkerRightActive: boolean;
+  blinkerLeftOn: boolean;
+  blinkerRightOn: boolean;
+
+  // --- Desgaste (Wear 0.0 a 1.0) ---
+  wearEngine: number;
+  wearTransmission: number;
+  wearCabin: number;
+  wearChassis: number;
+  wearWheels: number;
+
+  // --- Coordenadas 3D & Anexos Locais ---
+  coordinateX: number;
+  coordinateY: number;
+  coordinateZ: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+
+  hookPositionX: number; // Quinta roda (X)
+  hookPositionY: number; // Quinta roda (Y)
+  hookPositionZ: number; // Quinta roda (Z)
+
+  headPositionX: number;
+  headPositionY: number;
+  headPositionZ: number;
+  headOffsetX: number;
+  headOffsetY: number;
+  headOffsetZ: number;
+  headOffsetRotationX: number;
+  headOffsetRotationY: number;
+  headOffsetRotationZ: number;
+
+  cabinPositionX: number;
+  cabinPositionY: number;
+  cabinPositionZ: number;
+  cabinOffsetX: number;
+  cabinOffsetY: number;
+  cabinOffsetZ: number;
+  cabinOffsetRotationX: number;
+  cabinOffsetRotationY: number;
+  cabinOffsetRotationZ: number;
+  cabinAVX: number;
+  cabinAVY: number;
+  cabinAVZ: number;
+  cabinAAX: number;
+  cabinAAY: number;
+  cabinAAZ: number;
+
+  // Cinemática / Aceleração do Chassi
+  accelerationX: number;
+  accelerationY: number;
+  accelerationZ: number;
   lvAccelerationX: number;
   lvAccelerationY: number;
   lvAccelerationZ: number;
@@ -73,256 +251,714 @@ export interface NormalizedTelemetryData {
   aaAccelerationX: number;
   aaAccelerationY: number;
   aaAccelerationZ: number;
-  cabinAAX: number; cabinAAY: number; cabinAAZ: number;
-  cabinAVX: number; cabinAVY: number; cabinAVZ: number;
-  cabinOffsetX: number; cabinOffsetY: number; cabinOffsetZ: number;
-  cabinRotationX: number; cabinRotationY: number; cabinRotationZ: number;
-  headOffsetX: number; headOffsetY: number; headOffsetZ: number;
-  headRotationX: number; headRotationY: number; headRotationZ: number;
-  coordinateX: number; coordinateY: number; coordinateZ: number;
-  rotationX: number; rotationY: number; rotationZ: number;
-  heading: number; // 0° a 360°
 
-  // 3. Velocidade & Motor
-  speedMs: number;
-  speedKmh: number;
-  speedMph: number;
-  speedLimitMs: number;
-  speedLimitKmh: number;
-  speedLimitMph: number;
-  engineRpm: number;
-  engineRpmMax: number;
-  gear: number;
-  gearDashboard: number;
-  totalGearsForward: number;
-  totalGearsReverse: number;
-  gearDifferential: number;
-  shifterType: string;
-  shifterSlot: number;
-  selectorCount: number;
-  odometerKm: number;
-
-  // 4. Entradas & Controles
-  userSteer: number; userThrottle: number; userBrake: number; userClutch: number;
-  gameSteer: number; gameThrottle: number; gameBrake: number; gameClutch: number;
-  electricEnabled: boolean; engineEnabled: boolean;
-  parkBrake: boolean; motorBrake: boolean;
-  retarderLevel: number; retarderSteps: number;
-  cruiseControl: boolean; cruiseControlSpeedKmh: number; cruiseControlSpeedMph: number;
-  differentialLock: boolean; liftAxle: boolean; wipers: boolean;
-
-  // 5. Fluidos & Sensores
-  fuelLiters: number; fuelCapacityLiters: number; fuelAvgConsumption: number; fuelRangeKm: number; fuelWarning: boolean;
-  adblueLiters: number; adblueCapacityLiters: number; adblueWarning: boolean;
-  airPressure: number; airPressureWarning: boolean; airPressureEmergency: boolean;
-  oilPressure: number; oilTemperature: number; waterTemperature: number; waterTemperatureWarning: boolean;
-  batteryVoltage: number; batteryVoltageWarning: boolean; brakeTemperature: number;
-
-  // 6. Iluminação
-  blinkerLeftActive: boolean; blinkerRightActive: boolean; blinkerHazard: boolean;
-  lightsParking: boolean; lightsBeamLow: boolean; lightsBeamHigh: boolean; lightsBeacon: boolean;
-  lightsBrake: boolean; lightsReverse: boolean;
-  lightsAuxFront: number; lightsAuxRoof: number; lightsDashboard: number;
-
-  // 7. Danos
-  wearEnginePct: number; wearTransmissionPct: number; wearCabinPct: number; wearChassisPct: number; wearWheelsPct: number;
-
-  // 8. Frete & Carga
-  onJob: boolean; cargoLoaded: boolean; cargoName: string; cargoId: string;
-  cargoMassKg: number; cargoMassTons: number; cargoDamagePct: number;
-  unitCount: number; unitMassKg: number;
-  citySource: string; citySourceId: string; companySource: string; companySourceId: string;
-  cityDestination: string; cityDestinationId: string; companyDestination: string; companyDestinationId: string;
-  specialJob: boolean; jobMarket: string; jobIncome: number; jobDeliveryTimeRemainingMin: number; plannedDistanceKm: number;
-
-  // 9. Rota & Descanso
-  routeDistanceKm: number; routeDistanceMeters: number; routeTimeSeconds: number; nextRestStopMin: number;
-
-  // 10. Veículo
-  truckBrand: string; truckBrandId: string; truckName: string; 
-  truckId: string; truckLicensePlate: string; truckLicensePlateCountry: string;
-  truckLicensePlateCountryId: string;
-
-  // 11. Reboques & Rodas
-  attached: boolean;
-  trailers: TrailerData[];
-  truckWheels: WheelData[];
-
-  // 12. Eventos & Infrações
-  fined: boolean; fineAmount: number; fineOffence: string;
-  tollgate: boolean; tollgatePayAmount: number;
-  ferry: boolean; ferryPayAmount: number; ferrySourceName: string; ferryTargetName: string;
-  train: boolean; trainPayAmount: number; trainSourceName: string; trainTargetName: string;
-  refuel: boolean; refuelAmountLiters: number; refuelPayed: boolean;
+  // Rodas do Caminhão truncadas
+  wheels: WheelData[];
 }
 
+// ============================================================================
+// 4. SISTEMA & MOTOR DE TELEMETRIA (SystemData)
+// ============================================================================
+export interface SystemData {
+  game: number; // Identificador do jogo: 1 = ETS2, 2 = ATS, 0 = Desconhecido
+  sdkActive: boolean;
+  paused: boolean;
+  time: number; // milissegundos
+  simulatedTime: number; // milissegundos
+  renderTime: number; // milissegundos
+  multiplayerTimeOffset: number; // milissegundos
+  telemetryPluginRevision: number;
+  versionMajor: number;
+  versionMinor: number;
+  telemetryVersionGameMajor: number;
+  telemetryVersionGameMinor: number;
+  timeAbs: number; // minutos absolutos acumulados no jogo
+  scale: number; // proporção de tempo (ex: 19)
+  restStop: number; // minutos até o próximo descanso
+  maxTrailerCount: number;
+  substances: string[];
+}
+
+// ============================================================================
+// 5. TRABALHO / FRETE CONTRATADO (JobData)
+// ============================================================================
+export interface JobData {
+  onJob: boolean;
+  specialJob: boolean;
+  jobMarket: string;
+  timeAbsDelivery: number; // prazo limite em minutos absolutos do jogo
+  plannedDistanceKm: number; // quilômetros
+  income: number; // valor monetário
+  startingTime: number; // minuto absoluto de início
+  finishedTime: number; // minuto absoluto de término
+
+  // Origem e Destino do Frete (IDs e Nomes originais)
+  citySrcId: string;
+  citySrc: string;
+  compSrcId: string;
+  compSrc: string;
+  cityDstId: string;
+  cityDst: string;
+  compDstId: string;
+  compDst: string;
+}
+
+// ============================================================================
+// 6. CARGA FÍSICA (CargoData)
+// ============================================================================
+export interface CargoData {
+  id: string;
+  name: string;
+  mass: number; // quilogramas (kg)
+  unitMass: number; // quilogramas (kg)
+  unitCount: number;
+  isLoaded: boolean;
+  damage: number; // fator 0.0 a 1.0
+}
+
+// ============================================================================
+// 7. NAVEGAÇÃO / ROTA (NavigationData)
+// ============================================================================
+export interface NavigationData {
+  routeDistance: number; // metros (m)
+  routeTime: number; // segundos (s)
+  speedLimit: number; // metros por segundo (m/s)
+}
+
+// ============================================================================
+// 8. EVENTOS DA VIAGEM & FRETE
+// ============================================================================
+export interface FineEvent {
+  offence: string;
+  amount: number;
+}
+
+export interface RefuelEvent {
+  amount: number; // litros
+  payed: boolean;
+}
+
+export interface TollgateEvent {
+  payAmount: number;
+}
+
+export interface SpecialTransportEvent {
+  type: 'ferry' | 'train';
+  payAmount: number;
+  sourceId: string;
+  sourceName: string;
+  targetId: string;
+  targetName: string;
+}
+
+export interface JobDeliveryEvent {
+  deliveryTimeMinutes: number;
+  earnedXp: number;
+  revenue: number;
+  cargoDamage: number; // 0.0 a 1.0
+  distanceKm: number;
+  autoparkUsed: boolean;
+  autoloadUsed: boolean;
+}
+
+export interface JobCancellationEvent {
+  penalty: number;
+}
+
+export interface EventRegistry {
+  fine: FineEvent | null;
+  refuel: RefuelEvent | null;
+  tollgate: TollgateEvent | null;
+  transport: SpecialTransportEvent | null;
+  delivery: JobDeliveryEvent | null;
+  cancellation: JobCancellationEvent | null;
+}
+
+// ============================================================================
+// 9. CONTRATO GLOBAL NORMALIZADO
+// ============================================================================
+export interface NormalizedTelemetryData {
+  system: SystemData;
+  truck: TruckData;
+  trailers: TrailerData[];
+  job: JobData;
+  cargo: CargoData;
+  navigation: NavigationData;
+  events: EventRegistry;
+}
+
+// ============================================================================
+// 10. FUNÇÃO ADAPTADORA (PARSER DA TELEMETRIA BRUTA)
+// ============================================================================
 export const adaptTelemetryData = (raw: any): NormalizedTelemetryData => {
   if (!raw) return createEmptyTelemetryData();
 
   const src = raw.current || raw;
 
-  const rawSpeedMs = src.speed ?? 0;
-  const rawLimitMs = src.speedLimit ?? 0;
-  const rawCruiseMs = src.cruiseControlSpeed ?? 0;
-  const rawRouteDistanceMeters = src.routeDistance ?? 0;
-  const rawRotationX = src.rotationX ?? 0;
-
-  const ax = src.accelerationX ?? 0;
-  const ay = src.accelerationY ?? 0;
-  const az = src.accelerationZ ?? 0;
-  const gTotal = Math.sqrt(ax * ax + ay * ay + az * az) / 9.81;
-
-  const rawTrailers: any[] = Array.isArray(src.trailers) ? src.trailers : [];
-  const parsedTrailers: TrailerData[] = rawTrailers.map((t) => ({
-    attached: Boolean(t.attached),
-    id: t.id ?? '', brand: t.brand ?? '', brandId: t.brandId ?? '', name: t.name ?? '',
-    bodyType: t.bodyType ?? '', chainType: t.chainType ?? '',
-    licensePlate: t.licensePlate ?? '', licensePlateCountry: t.licensePlateCountry ?? '', licensePlateCountryId: t.licensePlateCountryId ?? '',
-    wearChassis: Math.round((t.wearChassis ?? 0) * 100),
-    wearWheels: Math.round((t.wearWheels ?? 0) * 100),
-    wearBody: Math.round((t.wearBody ?? 0) * 100),
-    cargoDamage: Math.round((t.cargoDamage ?? 0) * 100),
-    wheelCount: t.wheelCount ?? 0, worldX: t.worldX ?? 0, worldY: t.worldY ?? 0, worldZ: t.worldZ ?? 0,
-  }));
-
-  const wheelCount = src.truckWheelCount ?? 0;
-  const parsedWheels: WheelData[] = [];
-  for (let i = 0; i < wheelCount; i++) {
-    parsedWheels.push({
-      radius: src.truckWheelRadius?.[i] ?? 0,
-      positionX: src.truckWheelPositionX?.[i] ?? 0, positionY: src.truckWheelPositionY?.[i] ?? 0, positionZ: src.truckWheelPositionZ?.[i] ?? 0,
-      suspDeflection: src.truckWheelSuspDeflection?.[i] ?? 0, velocity: src.truckWheelVelocity?.[i] ?? 0,
-      steering: src.truckWheelSteering?.[i] ?? 0, rotation: src.truckWheelRotation?.[i] ?? 0,
-      lift: src.truckWheelLift?.[i] ?? 0, liftOffset: src.truckWheelLiftOffset?.[i] ?? 0,
-      steerable: Boolean(src.truckWheelSteerable?.[i]), simulated: Boolean(src.truckWheelSimulated?.[i]),
-      powered: Boolean(src.truckWheelPowered?.[i]), liftable: Boolean(src.truckWheelLiftable?.[i]),
-      onGround: Boolean(src.truckWheelOnGround?.[i]), substance: src.truckWheelSubstance?.[i] ?? 0,
+  // 1. Processamento das Rodas do Caminhão (Truncado)
+  const truckWheelCount = Number(src.truckWheelCount ?? src.truckWheels?.length ?? 0);
+  const truckWheels: WheelData[] = [];
+  for (let i = 0; i < truckWheelCount; i++) {
+    truckWheels.push({
+      index: i,
+      simulated: Boolean(src.truckWheelSimulated?.[i] ?? true),
+      powered: Boolean(src.truckWheelPowered?.[i] ?? false),
+      liftable: Boolean(src.truckWheelLiftable?.[i] ?? false),
+      onGround: Boolean(src.truckWheelOnGround?.[i] ?? true),
+      steerable: Boolean(src.truckWheelSteerable?.[i] ?? false),
+      substance: Number(src.truckWheelSubstance?.[i] ?? 0),
+      radius: Number(src.truckWheelRadius?.[i] ?? 0),
+      positionX: Number(src.truckWheelPositionX?.[i] ?? 0),
+      positionY: Number(src.truckWheelPositionY?.[i] ?? 0),
+      positionZ: Number(src.truckWheelPositionZ?.[i] ?? 0),
+      suspDeflection: Number(src.truckWheelSuspDeflection?.[i] ?? 0),
+      velocity: Number(src.truckWheelVelocity?.[i] ?? 0),
+      steering: Number(src.truckWheelSteering?.[i] ?? 0),
+      rotation: Number(src.truckWheelRotation?.[i] ?? 0),
+      lift: Number(src.truckWheelLift?.[i] ?? 0),
+      liftOffset: Number(src.truckWheelLiftOffset?.[i] ?? 0),
     });
   }
 
-  const firstTrailer = parsedTrailers[0];
+  // 2. Processamento dos Reboques (Filtrado por engatados)
+  const rawTrailers: any[] = Array.isArray(src.trailers) ? src.trailers : [];
+  const trailers: TrailerData[] = rawTrailers
+    .filter((t) => t.attached !== false)
+    .map((t: any, idx: number) => {
+      const trWheelCount = Number(t.wheelCount ?? t.wheelPositionZ?.length ?? 0);
+      const trWheels: WheelData[] = [];
 
-const isWoTr = Boolean(src.jobMarket && src.jobMarket.includes('external'));
+      for (let i = 0; i < trWheelCount; i++) {
+        trWheels.push({
+          index: i,
+          simulated: Boolean(t.wheelSimulated?.[i] ?? true),
+          powered: Boolean(t.wheelPowered?.[i] ?? false),
+          liftable: Boolean(t.wheelLiftable?.[i] ?? false),
+          onGround: Boolean(t.wheelOnGround?.[i] ?? true),
+          steerable: Boolean(t.wheelSteerable?.[i] ?? false),
+          substance: Number(t.wheelSubstance?.[i] ?? 0),
+          radius: Number(t.wheelRadius?.[i] ?? 0),
+          positionX: Number(t.wheelPositionX?.[i] ?? 0),
+          positionY: Number(t.wheelPositionY?.[i] ?? 0),
+          positionZ: Number(t.wheelPositionZ?.[i] ?? 0),
+          suspDeflection: Number(t.wheelSuspDeflection?.[i] ?? 0),
+          velocity: Number(t.wheelVelocity?.[i] ?? 0),
+          steering: Number(t.wheelSteering?.[i] ?? 0),
+          rotation: Number(t.wheelRotation?.[i] ?? 0),
+          lift: Number(t.wheelLift?.[i] ?? 0),
+          liftOffset: Number(t.wheelLiftOffset?.[i] ?? 0),
+        });
+      }
 
-const rawDeliveryTime = src.timeAbsDelivery ?? 0;
-const currentGameTime = src.timeAbs ?? 0;
+      return {
+        index: idx,
+        attached: true,
+        id: String(t.id ?? ''),
+        brandId: String(t.brandId ?? ''),
+        brand: String(t.brand ?? ''),
+        name: String(t.name ?? ''),
+        bodyType: String(t.bodyType ?? ''),
+        chainType: String(t.chainType ?? ''),
+        cargoAcessoryId: String(t.cargoAcessoryId ?? ''),
+        licensePlate: String(t.licensePlate ?? ''),
+        licensePlateCountry: String(t.licensePlateCountry ?? ''),
+        licensePlateCountryId: String(t.licensePlateCountryId ?? ''),
+        wearChassis: Number(t.wearChassis ?? 0),
+        wearWheels: Number(t.wearWheels ?? 0),
+        wearBody: Number(t.wearBody ?? 0),
+        cargoDamage: Number(t.cargoDamage ?? 0),
+        hookPositionX: Number(t.hookPositionX ?? 0),
+        hookPositionY: Number(t.hookPositionY ?? 0),
+        hookPositionZ: Number(t.hookPositionZ ?? 0),
+        worldX: Number(t.worldX ?? 0),
+        worldY: Number(t.worldY ?? 0),
+        worldZ: Number(t.worldZ ?? 0),
+        rotationX: Number(t.rotationX ?? 0),
+        rotationY: Number(t.rotationY ?? 0),
+        rotationZ: Number(t.rotationZ ?? 0),
+        linearVelocityX: Number(t.linearVelocityX ?? 0),
+        linearVelocityY: Number(t.linearVelocityY ?? 0),
+        linearVelocityZ: Number(t.linearVelocityZ ?? 0),
+        angularVelocityX: Number(t.angularVelocityX ?? 0),
+        angularVelocityY: Number(t.angularVelocityY ?? 0),
+        angularVelocityZ: Number(t.angularVelocityZ ?? 0),
+        linearAccelerationX: Number(t.linearAccelerationX ?? 0),
+        linearAccelerationY: Number(t.linearAccelerationY ?? 0),
+        linearAccelerationZ: Number(t.linearAccelerationZ ?? 0),
+        angularAccelerationX: Number(t.angularAccelerationX ?? 0),
+        angularAccelerationY: Number(t.angularAccelerationY ?? 0),
+        angularAccelerationZ: Number(t.angularAccelerationZ ?? 0),
+        wheelCount: trWheelCount,
+        wheels: trWheels,
+      };
+    });
 
-// Considera válido apenas se for maior que zero e menor que UINT32_MAX (4294967295)
-const hasValidDeliveryTime = rawDeliveryTime > 0 && rawDeliveryTime < 4294967295;
+  // 3. Processamento de Eventos (Nulos por padrão quando inativos)
+  const fine: FineEvent | null = src.fined
+    ? {
+        offence: String(src.fineOffence ?? ''),
+        amount: Number(src.fineAmount ?? 0),
+      }
+    : null;
 
-let jobDeliveryTimeRemainingMin = 0;
+  const refuel: RefuelEvent | null = src.refuel
+    ? {
+        amount: Number(src.refuelAmount ?? 0),
+        payed: Boolean(src.refuelPayed),
+      }
+    : null;
 
-if (hasValidDeliveryTime) {
-  if (isWoTr) {
-    const currentRealTimeMin = Math.floor(Date.now() / 60000);
-    const deliveryTimeMin = rawDeliveryTime > 100000000
-      ? Math.floor(rawDeliveryTime / 60)
-      : rawDeliveryTime;
+  const tollgate: TollgateEvent | null = src.tollgate
+    ? {
+        payAmount: Number(src.tollgatePayAmount ?? 0),
+      }
+    : null;
 
-    jobDeliveryTimeRemainingMin = deliveryTimeMin > currentRealTimeMin
-      ? (deliveryTimeMin - currentRealTimeMin)
-      : 0;
-  } else {
-    // Frete Single-Player normal
-    jobDeliveryTimeRemainingMin = rawDeliveryTime > currentGameTime
-      ? (rawDeliveryTime - currentGameTime)
-      : 0;
+  let transport: SpecialTransportEvent | null = null;
+  if (src.ferry) {
+    transport = {
+      type: 'ferry',
+      payAmount: Number(src.ferryPayAmount ?? 0),
+      sourceId: String(src.ferrySourceId ?? ''),
+      sourceName: String(src.ferrySourceName ?? ''),
+      targetId: String(src.ferryTargetId ?? ''),
+      targetName: String(src.ferryTargetName ?? ''),
+    };
+  } else if (src.train) {
+    transport = {
+      type: 'train',
+      payAmount: Number(src.trainPayAmount ?? 0),
+      sourceId: String(src.trainSourceId ?? ''),
+      sourceName: String(src.trainSourceName ?? ''),
+      targetId: String(src.trainTargetId ?? ''),
+      targetName: String(src.trainTargetName ?? ''),
+    };
   }
-}
 
-  // LOG
-  // console.log('[Telemetry Debug - Job Delivery]', { 
-  //   jobMarket: src.jobMarket, 
-  //   rawDeliveryTime: src.timeAbsDelivery, 
-  //   currentGameTime: src.timeAbs, 
-  //   dateNowSec: Math.floor(Date.now() / 1000), 
-  //   dateNowMin: Math.floor(Date.now() / 60000), 
-  //   isWoTr, 
-  //   jobDeliveryTimeRemainingMin,
-  // });
+  const delivery: JobDeliveryEvent | null = src.jobDelivered
+    ? {
+        deliveryTimeMinutes: Number(src.jobDeliveredDeliveryTime ?? 0),
+        earnedXp: Number(src.jobDeliveredEarnedXp ?? 0),
+        revenue: Number(src.jobDeliveredRevenue ?? 0),
+        cargoDamage: Number(src.jobDeliveredCargoDamage ?? 0),
+        distanceKm: Number(src.jobDeliveredDistanceKm ?? 0),
+        autoparkUsed: Boolean(src.jobDeliveredAutoparkUsed),
+        autoloadUsed: Boolean(src.jobDeliveredAutoloadUsed),
+      }
+    : null;
+
+  const cancellation: JobCancellationEvent | null = src.jobCancelled
+    ? {
+        penalty: Number(src.jobCancelledPenalty ?? 0),
+      }
+    : null;
 
   return {
-    serverConnected: true, gameConnected: Boolean(src.sdkActive), gamePaused: Boolean(src.paused), gameScale: src.scale ?? 19,
-    gameVersion: `${src.versionMajor ?? 1}.${src.versionMinor ?? 0}`, telemetryPluginRevision: src.telemetryPluginRevision ?? 0,
-    simulationTime: src.simulatedTime ?? 0, renderTime: src.renderTime ?? 0, multiplayerTimeOffset: src.multiplayerTimeOffset ?? 0,
-    timeAbs: src.timeAbs ?? 0,
-
-    accelerationX: ax, accelerationY: ay, accelerationZ: az,
-    gForceX: Number((ax / 9.81).toFixed(2)), gForceY: Number((ay / 9.81).toFixed(2)), gForceZ: Number((az / 9.81).toFixed(2)), gForceTotal: Number(gTotal.toFixed(2)),
-    lvAccelerationX: src.lvAccelerationX ?? 0, lvAccelerationY: src.lvAccelerationY ?? 0, lvAccelerationZ: src.lvAccelerationZ ?? 0,
-    avAccelerationX: src.avAccelerationX ?? 0, avAccelerationY: src.avAccelerationY ?? 0, avAccelerationZ: src.avAccelerationZ ?? 0,
-    aaAccelerationX: src.aaAccelerationX ?? 0, aaAccelerationY: src.aaAccelerationY ?? 0, aaAccelerationZ: src.aaAccelerationZ ?? 0,
-    cabinAAX: src.cabinAAX ?? 0, cabinAAY: src.cabinAAY ?? 0, cabinAAZ: src.cabinAAZ ?? 0,
-    cabinAVX: src.cabinAVX ?? 0, cabinAVY: src.cabinAVY ?? 0, cabinAVZ: src.cabinAVZ ?? 0,
-    cabinOffsetX: src.cabinOffsetX ?? 0, cabinOffsetY: src.cabinOffsetY ?? 0, cabinOffsetZ: src.cabinOffsetZ ?? 0,
-    cabinRotationX: src.cabinOffsetrotationX ?? 0, cabinRotationY: src.cabinOffsetrotationY ?? 0, cabinRotationZ: src.cabinOffsetrotationZ ?? 0,
-    headOffsetX: src.headOffsetX ?? 0, headOffsetY: src.headOffsetY ?? 0, headOffsetZ: src.headOffsetZ ?? 0,
-    headRotationX: src.headOffsetrotationX ?? 0, headRotationY: src.headOffsetrotationY ?? 0, headRotationZ: src.headOffsetrotationZ ?? 0,
-    coordinateX: src.coordinateX ?? 0, coordinateY: src.coordinateY ?? 0, coordinateZ: src.coordinateZ ?? 0,
-    rotationX: rawRotationX, rotationY: src.rotationY ?? 0, rotationZ: src.rotationZ ?? 0,
-    heading: Math.round((((360 - (rawRotationX * 360)) % 360 + 360) % 360)),
-
-    speedMs: rawSpeedMs, speedKmh: Math.round(rawSpeedMs * 3.6), speedMph: Math.round(rawSpeedMs * 2.23694),
-    speedLimitMs: rawLimitMs, speedLimitKmh: Math.round(rawLimitMs * 3.6), speedLimitMph: Math.round(rawLimitMs * 2.23694),
-    engineRpm: Math.round(src.engineRpm ?? 0), engineRpmMax: Math.round(src.engineRpmMax ?? 1900),
-    gear: src.gear ?? 0, gearDashboard: src.gearDashboard ?? 0, totalGearsForward: src.gears ?? 12, totalGearsReverse: src.gearsReverse ?? 2,
-    gearDifferential: src.gearDifferential ?? 0, shifterType: src.shifterType ?? 'automatic', shifterSlot: src.shifterSlot ?? 0, selectorCount: src.selectorCount ?? 0,
-    odometerKm: Math.round(src.truckOdometer ?? 0),
-
-    userSteer: src.userSteer ?? 0, userThrottle: src.userThrottle ?? 0, userBrake: src.userBrake ?? 0, userClutch: src.userClutch ?? 0,
-    gameSteer: src.gameSteer ?? 0, gameThrottle: src.gameThrottle ?? 0, gameBrake: src.gameBrake ?? 0, gameClutch: src.gameClutch ?? 0,
-    electricEnabled: Boolean(src.electricEnabled), engineEnabled: Boolean(src.engineEnabled),
-    parkBrake: Boolean(src.parkBrake), motorBrake: Boolean(src.motorBrake), retarderLevel: src.retarderBrake ?? 0, retarderSteps: src.retarderStepCount ?? 0,
-    cruiseControl: Boolean(src.cruiseControl), cruiseControlSpeedKmh: Math.round(rawCruiseMs * 3.6), cruiseControlSpeedMph: Math.round(rawCruiseMs * 2.23694),
-    differentialLock: Boolean(src.differentialLock), liftAxle: Boolean(src.liftAxle || src.liftAxleIndicator), wipers: Boolean(src.wipers),
-
-    fuelLiters: Math.round(src.fuel ?? 0), fuelCapacityLiters: Math.round(src.fuelCapacity ?? 0), fuelAvgConsumption: src.fuelAvgConsumption ?? 0,
-    fuelRangeKm: Math.round(src.fuelRange ?? 0), fuelWarning: Boolean(src.fuelWarning),
-    adblueLiters: Math.round(src.adblue ?? 0), adblueCapacityLiters: Math.round(src.adblueCapacity ?? 0), adblueWarning: Boolean(src.adblueWarning),
-    airPressure: Math.round(src.airPressure ?? 0), airPressureWarning: Boolean(src.airPressureWarning), airPressureEmergency: Boolean(src.airPressureEmergency),
-    oilPressure: Math.round(src.oilPressure ?? 0), oilTemperature: Math.round(src.oilTemperature ?? 0), waterTemperature: Math.round(src.waterTemperature ?? 0), waterTemperatureWarning: Boolean(src.waterTemperatureWarning),
-    batteryVoltage: Number((src.batteryVoltage ?? 0).toFixed(1)), batteryVoltageWarning: Boolean(src.batteryVoltageWarning), brakeTemperature: Math.round(src.brakeTemperature ?? 0),
-
-    blinkerLeftActive: Boolean(src.blinkerLeftActive || src.blinkerLeftOn), blinkerRightActive: Boolean(src.blinkerRightActive || src.blinkerRightOn), blinkerHazard: Boolean(src.lightsHazard),
-    lightsParking: Boolean(src.lightsParking), lightsBeamLow: Boolean(src.lightsBeamLow), lightsBeamHigh: Boolean(src.lightsBeamHigh), lightsBeacon: Boolean(src.lightsBeacon),
-    lightsBrake: Boolean(src.lightsBrake), lightsReverse: Boolean(src.lightsReverse), lightsAuxFront: src.lightsAuxFront ?? 0, lightsAuxRoof: src.lightsAuxRoof ?? 0, lightsDashboard: src.lightsDashboard ?? 0,
-
-    wearEnginePct: Math.round((src.wearEngine ?? 0) * 100), wearTransmissionPct: Math.round((src.wearTransmission ?? 0) * 100), wearCabinPct: Math.round((src.wearCabin ?? 0) * 100),
-    wearChassisPct: Math.round((src.wearChassis ?? 0) * 100), wearWheelsPct: Math.round((src.wearWheels ?? 0) * 100),
-
-    onJob: Boolean(src.onJob), cargoLoaded: Boolean(src.isCargoLoaded), cargoName: src.cargo ?? '', cargoId: src.cargoId ?? '', cargoMassKg: Math.round(src.cargoMass ?? 0),
-    cargoMassTons: Number(((src.cargoMass ?? 0) / 1000).toFixed(1)), cargoDamagePct: Math.round((src.cargoDamage ?? 0) * 100), unitCount: src.unitCount ?? 0, unitMassKg: src.unitMass ?? 0,
-    citySource: src.citySrc ?? '', citySourceId: src.citySrcId ?? '', companySource: src.compSrc ?? '', companySourceId: src.compSrcId ?? '',
-    cityDestination: src.cityDst ?? '', cityDestinationId: src.cityDstId ?? '', companyDestination: src.compDst ?? '', companyDestinationId: src.compDstId ?? '',
-    specialJob: Boolean(src.specialJob), jobMarket: src.jobMarket ?? '', jobIncome: src.jobIncome ?? 0, jobDeliveryTimeRemainingMin, plannedDistanceKm: src.plannedDistanceKm ?? 0,
-
-    routeDistanceKm: Math.round(rawRouteDistanceMeters / 1000), routeDistanceMeters: rawRouteDistanceMeters, routeTimeSeconds: src.routeTime ?? 0, nextRestStopMin: src.restStop ?? 0,
-
-    truckBrand: src.truckBrand ?? 'Volvo', truckBrandId: src.truckBrandId ?? 'volvo', truckName: src.truckName ?? 'Truck', truckId: src.truckId ?? '', truckLicensePlate: src.truckLicensePlate ?? '', truckLicensePlateCountry: src.truckLicensePlateCountry ?? '', truckLicensePlateCountryId: src.truckLicensePlateCountryId ?? '',
-
-    attached: Boolean(firstTrailer?.attached), trailers: parsedTrailers, truckWheels: parsedWheels,
-
-    fined: Boolean(src.fined), fineAmount: src.fineAmount ?? 0, fineOffence: src.fineOffence ?? '', tollgate: Boolean(src.tollgate), tollgatePayAmount: src.tollgatePayAmount ?? 0,
-    ferry: Boolean(src.ferry), ferryPayAmount: src.ferryPayAmount ?? 0, ferrySourceName: src.ferrySourceName ?? '', ferryTargetName: src.ferryTargetName ?? '',
-    train: Boolean(src.train), trainPayAmount: src.trainPayAmount ?? 0, trainSourceName: src.trainSourceName ?? '', trainTargetName: src.trainTargetName ?? '',
-    refuel: Boolean(src.refuel), refuelAmountLiters: Math.round(src.refuelAmount ?? 0), refuelPayed: Boolean(src.refuelPayed),
+    system: {
+      game: Number(src.game ?? 0),
+      sdkActive: Boolean(src.sdkActive),
+      paused: Boolean(src.paused),
+      time: Number(src.time ?? 0),
+      simulatedTime: Number(src.simulatedTime ?? 0),
+      renderTime: Number(src.renderTime ?? 0),
+      multiplayerTimeOffset: Number(src.multiplayerTimeOffset ?? 0),
+      telemetryPluginRevision: Number(src.telemetryPluginRevision ?? 0),
+      versionMajor: Number(src.versionMajor ?? 0),
+      versionMinor: Number(src.versionMinor ?? 0),
+      telemetryVersionGameMajor: Number(src.telemetryVersionGameMajor ?? 0),
+      telemetryVersionGameMinor: Number(src.telemetryVersionGameMinor ?? 0),
+      timeAbs: Number(src.timeAbs ?? 0),
+      scale: Number(src.scale ?? 19),
+      restStop: Number(src.restStop ?? 0),
+      maxTrailerCount: Number(src.maxTrailerCount ?? 10),
+      substances: Array.isArray(src.substances) ? src.substances : [],
+    },
+    truck: {
+      id: String(src.truckId ?? ''),
+      brandId: String(src.truckBrandId ?? ''),
+      brand: String(src.truckBrand ?? ''),
+      name: String(src.truckName ?? ''),
+      licensePlate: String(src.truckLicensePlate ?? ''),
+      licensePlateCountryId: String(src.truckLicensePlateCountryId ?? ''),
+      licensePlateCountry: String(src.truckLicensePlateCountry ?? ''),
+      wheelCount: truckWheelCount,
+      engineRpmMax: Number(src.engineRpmMax ?? 0),
+      gears: Number(src.gears ?? 0),
+      gearsReverse: Number(src.gearsReverse ?? 0),
+      retarderStepCount: Number(src.retarderStepCount ?? 0),
+      selectorCount: Number(src.selectorCount ?? 0),
+      shifterType: String(src.shifterType ?? ''),
+      gearDifferential: Number(src.gearDifferential ?? 0),
+      gearRatiosForward: Array.isArray(src.gearRatiosForward) ? src.gearRatiosForward : [],
+      gearRatiosReverse: Array.isArray(src.gearRatiosReverse) ? src.gearRatiosReverse : [],
+      fuelCapacity: Number(src.fuelCapacity ?? 0),
+      fuelWarningFactor: Number(src.fuelWarningFactor ?? 0),
+      adblueCapacity: Number(src.adblueCapacity ?? 0),
+      adblueWarningFactor: Number(src.adblueWarningFactor ?? 0),
+      airPressureWarningFactor: Number(src.airPressureWarningFactor ?? 0),
+      airPressureEmergencyFactor: Number(src.airPressureEmergencyFactor ?? 0),
+      oilPressureWarningFactor: Number(src.oilPressureWarningFactor ?? 0),
+      waterTemperatureWarningFactor: Number(src.waterTemperatureWarningFactor ?? 0),
+      batteryVoltageWarningFactor: Number(src.batteryVoltageWarningFactor ?? 0),
+      speed: Number(src.speed ?? 0),
+      engineRpm: Number(src.engineRpm ?? 0),
+      odometer: Number(src.truckOdometer ?? 0),
+      gear: Number(src.gear ?? 0),
+      gearDashboard: Number(src.gearDashboard ?? 0),
+      electricEnabled: Boolean(src.electricEnabled),
+      engineEnabled: Boolean(src.engineEnabled),
+      cruiseControl: Boolean(src.cruiseControl),
+      cruiseControlSpeed: Number(src.cruiseControlSpeed ?? 0),
+      wipers: Boolean(src.wipers),
+      parkBrake: Boolean(src.parkBrake),
+      motorBrake: Boolean(src.motorBrake),
+      retarderBrake: Number(src.retarderBrake ?? 0),
+      differentialLock: Boolean(src.differentialLock),
+      liftAxle: Boolean(src.liftAxle),
+      liftAxleIndicator: Boolean(src.liftAxleIndicator),
+      shifterSlot: Number(src.shifterSlot ?? 0),
+      hshifterPosition: Array.isArray(src.hshifterPosition) ? src.hshifterPosition : [],
+      hshifterBitmask: Array.isArray(src.hshifterBitmask) ? src.hshifterBitmask : [],
+      hshifterResulting: Array.isArray(src.hshifterResulting) ? src.hshifterResulting : [],
+      shifterToggle: Array.isArray(src.shifterToggle) ? src.shifterToggle : [],
+      userSteer: Number(src.userSteer ?? 0),
+      userThrottle: Number(src.userThrottle ?? 0),
+      userBrake: Number(src.userBrake ?? 0),
+      userClutch: Number(src.userClutch ?? 0),
+      gameSteer: Number(src.gameSteer ?? 0),
+      gameThrottle: Number(src.gameThrottle ?? 0),
+      gameBrake: Number(src.gameBrake ?? 0),
+      gameClutch: Number(src.gameClutch ?? 0),
+      fuel: Number(src.fuel ?? 0),
+      fuelAvgConsumption: Number(src.fuelAvgConsumption ?? 0),
+      fuelRange: Number(src.fuelRange ?? 0),
+      fuelWarning: Boolean(src.fuelWarning),
+      adblue: Number(src.adblue ?? 0),
+      adblueWarning: Boolean(src.adblueWarning),
+      airPressure: Number(src.airPressure ?? 0),
+      airPressureWarning: Boolean(src.airPressureWarning),
+      airPressureEmergency: Boolean(src.airPressureEmergency),
+      brakeTemperature: Number(src.brakeTemperature ?? 0),
+      oilPressure: Number(src.oilPressure ?? 0),
+      oilTemperature: Number(src.oilTemperature ?? 0),
+      oilPressureWarning: Boolean(src.oilPressureWarning),
+      waterTemperature: Number(src.waterTemperature ?? 0),
+      waterTemperatureWarning: Boolean(src.waterTemperatureWarning),
+      batteryVoltage: Number(src.batteryVoltage ?? 0),
+      batteryVoltageWarning: Boolean(src.batteryVoltageWarning),
+      lightsDashboard: Number(src.lightsDashboard ?? 0),
+      lightsAuxFront: Number(src.lightsAuxFront ?? 0),
+      lightsAuxRoof: Number(src.lightsAuxRoof ?? 0),
+      lightsParking: Boolean(src.lightsParking),
+      lightsBeamLow: Boolean(src.lightsBeamLow),
+      lightsBeamHigh: Boolean(src.lightsBeamHigh),
+      lightsBeacon: Boolean(src.lightsBeacon),
+      lightsBrake: Boolean(src.lightsBrake),
+      lightsReverse: Boolean(src.lightsReverse),
+      lightsHazard: Boolean(src.lightsHazard),
+      blinkerLeftActive: Boolean(src.blinkerLeftActive),
+      blinkerRightActive: Boolean(src.blinkerRightActive),
+      blinkerLeftOn: Boolean(src.blinkerLeftOn),
+      blinkerRightOn: Boolean(src.blinkerRightOn),
+      wearEngine: Number(src.wearEngine ?? 0),
+      wearTransmission: Number(src.wearTransmission ?? 0),
+      wearCabin: Number(src.wearCabin ?? 0),
+      wearChassis: Number(src.wearChassis ?? 0),
+      wearWheels: Number(src.wearWheels ?? 0),
+      coordinateX: Number(src.coordinateX ?? 0),
+      coordinateY: Number(src.coordinateY ?? 0),
+      coordinateZ: Number(src.coordinateZ ?? 0),
+      rotationX: Number(src.rotationX ?? 0),
+      rotationY: Number(src.rotationY ?? 0),
+      rotationZ: Number(src.rotationZ ?? 0),
+      hookPositionX: Number(src.truckHookPositionX ?? 0),
+      hookPositionY: Number(src.truckHookPositionY ?? 0),
+      hookPositionZ: Number(src.truckHookPositionZ ?? 0),
+      headPositionX: Number(src.headPositionX ?? 0),
+      headPositionY: Number(src.headPositionY ?? 0),
+      headPositionZ: Number(src.headPositionZ ?? 0),
+      headOffsetX: Number(src.headOffsetX ?? 0),
+      headOffsetY: Number(src.headOffsetY ?? 0),
+      headOffsetZ: Number(src.headOffsetZ ?? 0),
+      headOffsetRotationX: Number(src.headOffsetrotationX ?? 0),
+      headOffsetRotationY: Number(src.headOffsetrotationY ?? 0),
+      headOffsetRotationZ: Number(src.headOffsetrotationZ ?? 0),
+      cabinPositionX: Number(src.cabinPositionX ?? 0),
+      cabinPositionY: Number(src.cabinPositionY ?? 0),
+      cabinPositionZ: Number(src.cabinPositionZ ?? 0),
+      cabinOffsetX: Number(src.cabinOffsetX ?? 0),
+      cabinOffsetY: Number(src.cabinOffsetY ?? 0),
+      cabinOffsetZ: Number(src.cabinOffsetZ ?? 0),
+      cabinOffsetRotationX: Number(src.cabinOffsetrotationX ?? 0),
+      cabinOffsetRotationY: Number(src.cabinOffsetrotationY ?? 0),
+      cabinOffsetRotationZ: Number(src.cabinOffsetrotationZ ?? 0),
+      cabinAVX: Number(src.cabinAVX ?? 0),
+      cabinAVY: Number(src.cabinAVY ?? 0),
+      cabinAVZ: Number(src.cabinAVZ ?? 0),
+      cabinAAX: Number(src.cabinAAX ?? 0),
+      cabinAAY: Number(src.cabinAAY ?? 0),
+      cabinAAZ: Number(src.cabinAAZ ?? 0),
+      accelerationX: Number(src.accelerationX ?? 0),
+      accelerationY: Number(src.accelerationY ?? 0),
+      accelerationZ: Number(src.accelerationZ ?? 0),
+      lvAccelerationX: Number(src.lvAccelerationX ?? 0),
+      lvAccelerationY: Number(src.lvAccelerationY ?? 0),
+      lvAccelerationZ: Number(src.lvAccelerationZ ?? 0),
+      avAccelerationX: Number(src.avAccelerationX ?? 0),
+      avAccelerationY: Number(src.avAccelerationY ?? 0),
+      avAccelerationZ: Number(src.avAccelerationZ ?? 0),
+      aaAccelerationX: Number(src.aaAccelerationX ?? 0),
+      aaAccelerationY: Number(src.aaAccelerationY ?? 0),
+      aaAccelerationZ: Number(src.aaAccelerationZ ?? 0),
+      wheels: truckWheels,
+    },
+    trailers,
+    job: {
+      onJob: Boolean(src.onJob),
+      specialJob: Boolean(src.specialJob),
+      jobMarket: String(src.jobMarket ?? ''),
+      timeAbsDelivery: Number(src.timeAbsDelivery ?? 0),
+      plannedDistanceKm: Number(src.plannedDistanceKm ?? 0),
+      income: Number(src.jobIncome ?? 0),
+      startingTime: Number(src.jobStartingTime ?? 0),
+      finishedTime: Number(src.jobFinishedTime ?? 0),
+      citySrcId: String(src.citySrcId ?? ''),
+      citySrc: String(src.citySrc ?? ''),
+      compSrcId: String(src.compSrcId ?? ''),
+      compSrc: String(src.compSrc ?? ''),
+      cityDstId: String(src.cityDstId ?? ''),
+      cityDst: String(src.cityDst ?? ''),
+      compDstId: String(src.compDstId ?? ''),
+      compDst: String(src.compDst ?? ''),
+    },
+    cargo: {
+      id: String(src.cargoId ?? ''),
+      name: String(src.cargo ?? ''),
+      mass: Number(src.cargoMass ?? 0),
+      unitMass: Number(src.unitMass ?? 0),
+      unitCount: Number(src.unitCount ?? 0),
+      isLoaded: Boolean(src.isCargoLoaded),
+      damage: Number(src.cargoDamage ?? 0),
+    },
+    navigation: {
+      routeDistance: Number(src.routeDistance ?? 0),
+      routeTime: Number(src.routeTime ?? 0),
+      speedLimit: Number(src.speedLimit ?? 0),
+    },
+    events: {
+      fine,
+      refuel,
+      tollgate,
+      transport,
+      delivery,
+      cancellation,
+    },
   };
 };
 
-function createEmptyTelemetryData(): NormalizedTelemetryData {
+// ============================================================================
+// 11. ESTADO INICIAL / VAZIO SEGURO
+// ============================================================================
+export function createEmptyTelemetryData(): NormalizedTelemetryData {
   return {
-    serverConnected: false, gameConnected: false, gamePaused: false, gameScale: 19, gameVersion: '1.0', telemetryPluginRevision: 0, simulationTime: 0, renderTime: 0, multiplayerTimeOffset: 0, timeAbs: 0,
-    accelerationX: 0, accelerationY: 0, accelerationZ: 0, gForceX: 0, gForceY: 0, gForceZ: 0, gForceTotal: 0, lvAccelerationX: 0, lvAccelerationY: 0, lvAccelerationZ: 0, avAccelerationX: 0, avAccelerationY: 0, avAccelerationZ: 0, aaAccelerationX: 0, aaAccelerationY: 0, aaAccelerationZ: 0,
-    cabinAAX: 0, cabinAAY: 0, cabinAAZ: 0, cabinAVX: 0, cabinAVY: 0, cabinAVZ: 0, cabinOffsetX: 0, cabinOffsetY: 0, cabinOffsetZ: 0, cabinRotationX: 0, cabinRotationY: 0, cabinRotationZ: 0, headOffsetX: 0, headOffsetY: 0, headOffsetZ: 0, headRotationX: 0, headRotationY: 0, headRotationZ: 0, coordinateX: 0, coordinateY: 0, coordinateZ: 0, rotationX: 0, rotationY: 0, rotationZ: 0, heading: 0,
-    speedMs: 0, speedKmh: 0, speedMph: 0, speedLimitMs: 0, speedLimitKmh: 0, speedLimitMph: 0, engineRpm: 0, engineRpmMax: 1900, gear: 0, gearDashboard: 0, totalGearsForward: 12, totalGearsReverse: 2, gearDifferential: 0, shifterType: 'automatic', shifterSlot: 0, selectorCount: 0, odometerKm: 0,
-    userSteer: 0, userThrottle: 0, userBrake: 0, userClutch: 0, gameSteer: 0, gameThrottle: 0, gameBrake: 0, gameClutch: 0, electricEnabled: false, engineEnabled: false, parkBrake: false, motorBrake: false, retarderLevel: 0, retarderSteps: 0, cruiseControl: false, cruiseControlSpeedKmh: 0, cruiseControlSpeedMph: 0, differentialLock: false, liftAxle: false, wipers: false,
-    fuelLiters: 0, fuelCapacityLiters: 0, fuelAvgConsumption: 0, fuelRangeKm: 0, fuelWarning: false, adblueLiters: 0, adblueCapacityLiters: 0, adblueWarning: false, airPressure: 0, airPressureWarning: false, airPressureEmergency: false, oilPressure: 0, oilTemperature: 0, waterTemperature: 0, waterTemperatureWarning: false, batteryVoltage: 0, batteryVoltageWarning: false, brakeTemperature: 0,
-    blinkerLeftActive: false, blinkerRightActive: false, blinkerHazard: false, lightsParking: false, lightsBeamLow: false, lightsBeamHigh: false, lightsBeacon: false, lightsBrake: false, lightsReverse: false, lightsAuxFront: 0, lightsAuxRoof: 0, lightsDashboard: 0,
-    wearEnginePct: 0, wearTransmissionPct: 0, wearCabinPct: 0, wearChassisPct: 0, wearWheelsPct: 0,
-    onJob: false, cargoLoaded: false, cargoName: '', cargoId: '', cargoMassKg: 0, cargoMassTons: 0, cargoDamagePct: 0, unitCount: 0, unitMassKg: 0, citySource: '', citySourceId: '', companySource: '', companySourceId: '', cityDestination: '', cityDestinationId: '', companyDestination: '', companyDestinationId: '', specialJob: false, jobMarket: '', jobIncome: 0, jobDeliveryTimeRemainingMin: 0, plannedDistanceKm: 0,
-    routeDistanceKm: 0, routeDistanceMeters: 0, routeTimeSeconds: 0, nextRestStopMin: 0,
-    truckBrand: '', truckBrandId: '', truckName: '', truckId: '', truckLicensePlate: '', truckLicensePlateCountry: '', truckLicensePlateCountryId: '',
-    attached: false, trailers: [], truckWheels: [],
-    fined: false, fineAmount: 0, fineOffence: '', tollgate: false, tollgatePayAmount: 0, ferry: false, ferryPayAmount: 0, ferrySourceName: '', ferryTargetName: '', train: false, trainPayAmount: 0, trainSourceName: '', trainTargetName: '', refuel: false, refuelAmountLiters: 0, refuelPayed: false,
+    system: {
+      game: 0,
+      sdkActive: false,
+      paused: false,
+      time: 0,
+      simulatedTime: 0,
+      renderTime: 0,
+      multiplayerTimeOffset: 0,
+      telemetryPluginRevision: 0,
+      versionMajor: 0,
+      versionMinor: 0,
+      telemetryVersionGameMajor: 0,
+      telemetryVersionGameMinor: 0,
+      timeAbs: 0,
+      scale: 19,
+      restStop: 0,
+      maxTrailerCount: 10,
+      substances: [],
+    },
+    truck: {
+      id: '',
+      brandId: '',
+      brand: '',
+      name: '',
+      licensePlate: '',
+      licensePlateCountryId: '',
+      licensePlateCountry: '',
+      wheelCount: 0,
+      engineRpmMax: 0,
+      gears: 0,
+      gearsReverse: 0,
+      retarderStepCount: 0,
+      selectorCount: 0,
+      shifterType: '',
+      gearDifferential: 0,
+      gearRatiosForward: [],
+      gearRatiosReverse: [],
+      fuelCapacity: 0,
+      fuelWarningFactor: 0,
+      adblueCapacity: 0,
+      adblueWarningFactor: 0,
+      airPressureWarningFactor: 0,
+      airPressureEmergencyFactor: 0,
+      oilPressureWarningFactor: 0,
+      waterTemperatureWarningFactor: 0,
+      batteryVoltageWarningFactor: 0,
+      speed: 0,
+      engineRpm: 0,
+      odometer: 0,
+      gear: 0,
+      gearDashboard: 0,
+      electricEnabled: false,
+      engineEnabled: false,
+      cruiseControl: false,
+      cruiseControlSpeed: 0,
+      wipers: false,
+      parkBrake: false,
+      motorBrake: false,
+      retarderBrake: 0,
+      differentialLock: false,
+      liftAxle: false,
+      liftAxleIndicator: false,
+      shifterSlot: 0,
+      hshifterPosition: [],
+      hshifterBitmask: [],
+      hshifterResulting: [],
+      shifterToggle: [],
+      userSteer: 0,
+      userThrottle: 0,
+      userBrake: 0,
+      userClutch: 0,
+      gameSteer: 0,
+      gameThrottle: 0,
+      gameBrake: 0,
+      gameClutch: 0,
+      fuel: 0,
+      fuelAvgConsumption: 0,
+      fuelRange: 0,
+      fuelWarning: false,
+      adblue: 0,
+      adblueWarning: false,
+      airPressure: 0,
+      airPressureWarning: false,
+      airPressureEmergency: false,
+      brakeTemperature: 0,
+      oilPressure: 0,
+      oilTemperature: 0,
+      oilPressureWarning: false,
+      waterTemperature: 0,
+      waterTemperatureWarning: false,
+      batteryVoltage: 0,
+      batteryVoltageWarning: false,
+      lightsDashboard: 0,
+      lightsAuxFront: 0,
+      lightsAuxRoof: 0,
+      lightsParking: false,
+      lightsBeamLow: false,
+      lightsBeamHigh: false,
+      lightsBeacon: false,
+      lightsBrake: false,
+      lightsReverse: false,
+      lightsHazard: false,
+      blinkerLeftActive: false,
+      blinkerRightActive: false,
+      blinkerLeftOn: false,
+      blinkerRightOn: false,
+      wearEngine: 0,
+      wearTransmission: 0,
+      wearCabin: 0,
+      wearChassis: 0,
+      wearWheels: 0,
+      coordinateX: 0,
+      coordinateY: 0,
+      coordinateZ: 0,
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      hookPositionX: 0,
+      hookPositionY: 0,
+      hookPositionZ: 0,
+      headPositionX: 0,
+      headPositionY: 0,
+      headPositionZ: 0,
+      headOffsetX: 0,
+      headOffsetY: 0,
+      headOffsetZ: 0,
+      headOffsetRotationX: 0,
+      headOffsetRotationY: 0,
+      headOffsetRotationZ: 0,
+      cabinPositionX: 0,
+      cabinPositionY: 0,
+      cabinPositionZ: 0,
+      cabinOffsetX: 0,
+      cabinOffsetY: 0,
+      cabinOffsetZ: 0,
+      cabinOffsetRotationX: 0,
+      cabinOffsetRotationY: 0,
+      cabinOffsetRotationZ: 0,
+      cabinAVX: 0,
+      cabinAVY: 0,
+      cabinAVZ: 0,
+      cabinAAX: 0,
+      cabinAAY: 0,
+      cabinAAZ: 0,
+      accelerationX: 0,
+      accelerationY: 0,
+      accelerationZ: 0,
+      lvAccelerationX: 0,
+      lvAccelerationY: 0,
+      lvAccelerationZ: 0,
+      avAccelerationX: 0,
+      avAccelerationY: 0,
+      avAccelerationZ: 0,
+      aaAccelerationX: 0,
+      aaAccelerationY: 0,
+      aaAccelerationZ: 0,
+      wheels: [],
+    },
+    trailers: [],
+    job: {
+      onJob: false,
+      specialJob: false,
+      jobMarket: '',
+      timeAbsDelivery: 0,
+      plannedDistanceKm: 0,
+      income: 0,
+      startingTime: 0,
+      finishedTime: 0,
+      citySrcId: '',
+      citySrc: '',
+      compSrcId: '',
+      compSrc: '',
+      cityDstId: '',
+      cityDst: '',
+      compDstId: '',
+      compDst: '',
+    },
+    cargo: {
+      id: '',
+      name: '',
+      mass: 0,
+      unitMass: 0,
+      unitCount: 0,
+      isLoaded: false,
+      damage: 0,
+    },
+    navigation: {
+      routeDistance: 0,
+      routeTime: 0,
+      speedLimit: 0,
+    },
+    events: {
+      fine: null,
+      refuel: null,
+      tollgate: null,
+      transport: null,
+      delivery: null,
+      cancellation: null,
+    },
   };
 }
