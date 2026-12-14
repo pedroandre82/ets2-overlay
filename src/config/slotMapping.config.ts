@@ -1,7 +1,7 @@
 export const slotMapping: Record<string, string | null> = {
   'top-corner-left': 'core:next-rest-stop',
   'top-1': 'core:navigation-info',
-  'top-2': 'core:truck-diagnostics',
+  // 'top-2': 'core:truck-diagnostics',
   'top-center': 'core:compass',
   'top-3': 'core:job-summary',
   // 'top-4': 'pro:rig-info',
@@ -18,7 +18,7 @@ export const slotMapping: Record<string, string | null> = {
   'right-3': null,
   'right-4': null,
   'right-5': 'core:refuel-info',
-  'right-bottom': 'core:traffic-fine-alert',
+  'right-bottom': 'core:event-alert',
   'bottom-corner-left': null,
   'bottom-1': null,
   'bottom-2': 'core:brake-info',

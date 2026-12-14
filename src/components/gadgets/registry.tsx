@@ -16,7 +16,7 @@ import { Tachometer } from './core/Tachometer';
 import { TruckDiagnostics } from './core/TruckDiagnostics';
 import { GameClock } from './core/GameClock';
 import { RefuelInfo } from './core/RefuelInfo';
-import { TrafficFineAlert } from './core/TrafficFineInfo';
+import { EventAlertGadget } from './core/EventAlert';
 import { RigInfo } from './pro/RigInfo';
 import { DevControlPanel } from './dev/DevControlPanel';
 
@@ -37,7 +37,7 @@ export const GADGET_REGISTRY: Record<string, GadgetComponent> = {
   'core:truck-diagnostics': TruckDiagnostics,
   'core:game-clock': GameClock,
   'core:refuel-info': RefuelInfo,
-  'core:traffic-fine-alert': TrafficFineAlert,
+  'core:event-alert': EventAlertGadget,
   'pro:rig-info': RigInfo,
   'dev:control-panel': DevControlPanel,
 };

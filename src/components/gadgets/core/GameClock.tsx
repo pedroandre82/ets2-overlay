@@ -52,7 +52,7 @@ export const GameClock: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =
   const currentData: GameClockData = isDemoMode
     ? demoState
     : {
-        timeAbs: telemetryData?.timeAbs ?? 0,
+        timeAbs: telemetryData?.system?.timeAbs ?? 0,
       };
 
   // Cálculo do tempo do jogo

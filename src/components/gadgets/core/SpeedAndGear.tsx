@@ -47,12 +47,12 @@ export const SpeedAndGear: React.FC<GadgetProps> = ({ isDemoMode = false, data }
   const currentData: SpeedAndGearData = isDemoMode
     ? demoState
     : {
-        speedKmh: Math.abs(Math.round(telemetryData?.speedKmh ?? 0)),
-        speedLimitKmh: Math.round(telemetryData?.speedLimitKmh ?? 0),
-        gear: telemetryData?.gear ?? 0,
-        shifterType: telemetryData?.shifterType ?? 'automatic',
-        totalGearsForward: telemetryData?.totalGearsForward ?? 12,
-        totalGearsReverse: telemetryData?.totalGearsReverse ?? 2,
+        speedKmh: Math.abs(Math.round(telemetryData?.truck.speed ?? 0) * 3.6), // Convertendo m/s para km/h
+        speedLimitKmh: Math.round((telemetryData?.navigation?.speedLimit ?? 0) * 3.6), // Convertendo m/s para km/h
+        gear: telemetryData?.truck?.gearDashboard ?? 0,
+        shifterType: telemetryData?.truck?.shifterType ?? 'automatic',
+        totalGearsForward: telemetryData?.truck?.gears ?? 0,
+        totalGearsReverse: telemetryData?.truck?.gearsReverse ?? 0,
       };
 
   // Avalia se o caminhão está acima do limite de velocidade da via

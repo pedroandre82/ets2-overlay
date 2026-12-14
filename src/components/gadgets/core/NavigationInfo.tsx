@@ -74,9 +74,9 @@ export const NavigationInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data
   const currentData: NavigationData = isDemoMode
     ? demoState
     : {
-        routeDistanceKm: telemetryData?.routeDistanceKm ?? 0,
-        routeTimeSeconds: telemetryData?.routeTimeSeconds ?? 0,
-        timeAbs: (telemetryData as any)?.timeAbs ?? (telemetryData as any)?.simulationTime ?? 0,
+        routeDistanceKm: (telemetryData?.navigation?.routeDistance ?? 0) / 1000, // Convertendo metros para km
+        routeTimeSeconds: telemetryData?.navigation?.routeTime ?? 0,
+        timeAbs: telemetryData?.system.timeAbs ?? telemetryData?.system.simulatedTime ?? 0,
       };
 
   const currentKm = Math.round(currentData.routeDistanceKm);

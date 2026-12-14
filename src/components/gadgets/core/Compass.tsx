@@ -39,13 +39,15 @@ export const Compass: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => 
     if (isDemoMode) return;
 
     const telemetryData = data as NormalizedTelemetryData | undefined;
-    if (telemetryData?.heading !== undefined && telemetryData?.heading !== null) {
-      setHeading(((telemetryData.heading % 360) + 360) % 360);
+    
+    const rawRotationX = telemetryData?.truck?.rotationX ?? 0;
+    if (rawRotationX !== undefined && rawRotationX !== null) {
+      setHeading(Math.round((((360 - rawRotationX * 360)) % 360 + 360) % 360));
     }
   }, [data, isDemoMode]);
 
   const telemetryData = data as NormalizedTelemetryData | undefined;
-  const hasData = isDemoMode || (telemetryData?.heading !== undefined && telemetryData?.heading !== null);
+  const hasData = isDemoMode || (telemetryData?.truck?.rotationX !== undefined && telemetryData?.truck?.rotationX !== null);
 
   // Marcadores da fita horizontal a cada 15 graus
   const markers = [];

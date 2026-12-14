@@ -30,7 +30,7 @@ export const TrailerInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data })
   const currentData: TrailerInfoData = isDemoMode
     ? demoData
     : {
-        attached: telemetryData?.attached ?? false,
+        attached: firstTrailer?.attached ?? false,
         brand: firstTrailer?.brand ?? '',
         name: firstTrailer?.name ?? '',
         bodyType: firstTrailer?.bodyType ?? '',

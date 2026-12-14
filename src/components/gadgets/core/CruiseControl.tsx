@@ -40,9 +40,9 @@ export const CruiseControl: React.FC<GadgetProps> = ({ isDemoMode = false, data 
   const currentData: CruiseControlData = isDemoMode
     ? demoState
     : {
-        cruiseControl: telemetryData?.cruiseControl ?? false,
-        cruiseControlSpeedKmh: Math.round(telemetryData?.cruiseControlSpeedKmh ?? 0),
-        speedKmh: Math.round(telemetryData?.speedKmh ?? 0),
+        cruiseControl: telemetryData?.truck?.cruiseControl ?? false,
+        cruiseControlSpeedKmh: Math.round(telemetryData?.truck?.cruiseControlSpeed ?? 0) * 3.6, // Convertendo m/s para km/h
+        speedKmh: Math.round(telemetryData?.truck?.speed ?? 0) * 3.6, // Convertendo m/s para km/h
       };
 
   // Mantém em memória a última velocidade válida (> 0)

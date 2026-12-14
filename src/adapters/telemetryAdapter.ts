@@ -260,6 +260,7 @@ export interface TruckData {
 // 4. SISTEMA & MOTOR DE TELEMETRIA (SystemData)
 // ============================================================================
 export interface SystemData {
+  serverConnected: boolean;
   game: number; // Identificador do jogo: 1 = ETS2, 2 = ATS, 0 = Desconhecido
   sdkActive: boolean;
   paused: boolean;
@@ -555,6 +556,7 @@ export const adaptTelemetryData = (raw: any): NormalizedTelemetryData => {
 
   return {
     system: {
+      serverConnected: true,
       game: Number(src.game ?? 0),
       sdkActive: Boolean(src.sdkActive),
       paused: Boolean(src.paused),
@@ -762,6 +764,7 @@ export const adaptTelemetryData = (raw: any): NormalizedTelemetryData => {
 export function createEmptyTelemetryData(): NormalizedTelemetryData {
   return {
     system: {
+      serverConnected: true,
       game: 0,
       sdkActive: false,
       paused: false,

@@ -37,16 +37,16 @@ export const JobSummary: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
   const currentData: JobSummaryData = isDemoMode
     ? demoData
     : {
-        cargoName: telemetryData?.cargoName ?? '',
-        cargoMassTons: telemetryData?.cargoMassTons ?? 0,
-        citySource: telemetryData?.citySource ?? '',
-        companySource: telemetryData?.companySource ?? '',
-        cityDestination: telemetryData?.cityDestination ?? '',
-        companyDestination: telemetryData?.companyDestination ?? '',
-        specialJob: telemetryData?.specialJob ?? false,
-        jobMarket: telemetryData?.jobMarket ?? '',
-        jobDeliveryTimeRemainingMin: telemetryData?.jobDeliveryTimeRemainingMin ?? 0,
-        routeTimeSeconds: telemetryData?.routeTimeSeconds ?? 0,
+        cargoName: telemetryData?.cargo?.name ?? '',
+        cargoMassTons: telemetryData?.cargo?.mass ?? 0,
+        citySource: telemetryData?.job?.citySrc ?? '',
+        companySource: telemetryData?.job?.compSrc ?? '',
+        cityDestination: telemetryData?.job?.cityDst ?? '',
+        companyDestination: telemetryData?.job?.compDst ?? '',
+        specialJob: telemetryData?.job?.specialJob ?? false,
+        jobMarket: telemetryData?.job?.jobMarket ?? '',
+        jobDeliveryTimeRemainingMin: telemetryData?.job?.timeAbsDelivery ?? 0,
+        routeTimeSeconds: telemetryData?.navigation?.routeTime ?? 0,
       };
 
   const hasJob = Boolean(currentData.cargoName || currentData.cityDestination);

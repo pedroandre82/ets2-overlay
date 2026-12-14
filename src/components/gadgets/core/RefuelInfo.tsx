@@ -107,12 +107,12 @@ export const RefuelInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
   const currentData: RefuelTelemetryData = isDemoMode
     ? demoState
     : {
-        refuel: telemetryData?.refuel ?? false,
-        fuelLiters: telemetryData?.fuelLiters ?? 0,
-        fuelCapacityLiters: telemetryData?.fuelCapacityLiters ?? 1,
-        odometerKm: Math.round(telemetryData?.odometerKm ?? 0),
-        speedKmh: Math.round(telemetryData?.speedKmh ?? 0),
-        truckLicensePlate: telemetryData?.truckLicensePlate ?? '',
+        refuel: telemetryData?.events.refuel !== null,
+        fuelLiters: telemetryData?.truck?.fuel ?? 0,
+        fuelCapacityLiters: telemetryData?.truck?.fuelCapacity ?? 0,
+        odometerKm: Math.round(telemetryData?.truck?.odometer ?? 0),
+        speedKmh: Math.round(telemetryData?.truck?.speed ?? 0),
+        truckLicensePlate: telemetryData?.truck?.licensePlate ?? '',
       };
 
   // --------------------------------------------------------------------------

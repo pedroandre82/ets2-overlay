@@ -128,15 +128,15 @@ export const BrakeInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =
   const currentData: BrakeData = isDemoMode
     ? demoState
     : {
-        parkBrake: telemetryData?.parkBrake ?? false,
-        motorBrake: telemetryData?.motorBrake ?? false,
-        retarderLevel: telemetryData?.retarderLevel ?? 0,
-        retarderSteps: telemetryData?.retarderSteps ?? 4,
-        airPressure: Math.round(telemetryData?.airPressure ?? 0),
-        airPressureWarning: telemetryData?.airPressureWarning ?? false,
-        brakeTemperature: Math.round(telemetryData?.brakeTemperature ?? 0),
-        cruiseControl: telemetryData?.cruiseControl ?? false,
-        userBrake: telemetryData?.userBrake ?? 0,
+        parkBrake: telemetryData?.truck?.parkBrake ?? false,
+        motorBrake: telemetryData?.truck?.motorBrake ?? false,
+        retarderLevel: telemetryData?.truck?.retarderBrake ?? 0,
+        retarderSteps: telemetryData?.truck?.retarderStepCount ?? 0,
+        airPressure: Math.round(telemetryData?.truck?.airPressure ?? 0),
+        airPressureWarning: telemetryData?.truck?.airPressureWarning ?? false,
+        brakeTemperature: Math.round(telemetryData?.truck?.brakeTemperature ?? 0),
+        cruiseControl: telemetryData?.truck?.cruiseControl ?? false,
+        userBrake: telemetryData?.truck?.userBrake ?? 0,
       };
 
   const steps = Math.max(1, currentData.retarderSteps);

@@ -47,7 +47,8 @@ export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
     if (isDemoMode) return;
 
     const telemetryData = data as NormalizedTelemetryData | undefined;
-    const currentLimit = telemetryData?.speedLimitKmh ?? 0;
+    // limite de velocidade convertido de m/s para km/h (x3.6)
+    const currentLimit = (telemetryData?.navigation?.speedLimit ?? 0) * 3.6;
 
     if (currentLimit !== prevLimitRef.current) {
       prevLimitRef.current = currentLimit;

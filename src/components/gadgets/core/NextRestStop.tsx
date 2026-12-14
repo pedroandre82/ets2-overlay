@@ -14,7 +14,7 @@ export const NextRestStop: React.FC<GadgetProps> = ({ isDemoMode = false, data }
   // 1. Define o valor bruto a ser utilizado
   const currentMinutes = isDemoMode
     ? demoData.nextRestStop
-    : telemetryData?.nextRestStopMin;
+    : telemetryData?.system.restStop;
 
   // 2. Valida se o dado existe
   const hasData = currentMinutes !== undefined && currentMinutes !== null;

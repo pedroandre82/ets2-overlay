@@ -8,6 +8,7 @@ interface AdBlueData {
   adblueLiters: number;
   adblueCapacityLiters: number;
   adblueWarning: boolean;
+  adblueWarningFactor: number;
 }
 
 export const AdBlueInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
@@ -16,6 +17,7 @@ export const AdBlueInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
     adblueLiters: 64,
     adblueCapacityLiters: 80,
     adblueWarning: false,
+    adblueWarningFactor: 0.15,
   });
 
   useEffect(() => {
@@ -27,7 +29,7 @@ export const AdBlueInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
         return {
           ...prev,
           adblueLiters: nextLiters,
-          adblueWarning: nextLiters <= 12,
+          adblueWarning: nextLiters <= prev.adblueWarningFactor * prev.adblueCapacityLiters,
         };
       });
     }, 3000);
@@ -40,14 +42,15 @@ export const AdBlueInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
   const currentData: AdBlueData = isDemoMode
     ? demoState
     : {
-        adblueLiters: telemetryData?.adblueLiters ?? 0,
-        adblueCapacityLiters: telemetryData?.adblueCapacityLiters ?? 0,
-        adblueWarning: telemetryData?.adblueWarning ?? false,
+        adblueLiters: telemetryData?.truck?.adblue ?? 0,
+        adblueCapacityLiters: telemetryData?.truck?.adblueCapacity ?? 0,
+        adblueWarning: telemetryData?.truck?.adblueWarning ?? false,
+        adblueWarningFactor: telemetryData?.truck?.adblueWarningFactor ?? 0,
       };
 
   const capacity = currentData.adblueCapacityLiters || 1;
   const pct = Math.min(100, Math.max(0, Math.round((currentData.adblueLiters / capacity) * 100)));
-  const isLow = currentData.adblueWarning || pct <= 15;
+  const isLow = currentData.adblueWarning || pct <= (currentData.adblueWarningFactor * 100);
 
   return (
     <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-2 flex flex-col justify-between select-none relative overflow-hidden backdrop-blur-sm font-mono">

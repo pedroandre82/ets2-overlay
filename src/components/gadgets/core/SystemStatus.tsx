@@ -22,9 +22,9 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false, data }
   const status: SystemStatusData = isDemoMode
     ? demoData
     : {
-        serverConnected: telemetryData?.serverConnected ?? false,
-        gameConnected: telemetryData?.gameConnected ?? false,
-        gamePaused: telemetryData?.gamePaused ?? false,
+        serverConnected: telemetryData?.system?.serverConnected ?? false,
+        gameConnected: telemetryData?.system?.sdkActive ?? false,
+        gamePaused: telemetryData?.system?.paused ?? false,
       };
 
   return (

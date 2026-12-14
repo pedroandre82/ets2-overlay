@@ -35,11 +35,11 @@ export const FuelInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =>
   const currentData: FuelData = isDemoMode
     ? demoData
     : {
-        fuelLiters: telemetryData?.fuelLiters ?? 0,
-        fuelCapacityLiters: telemetryData?.fuelCapacityLiters ?? 0,
-        fuelAvgConsumption: telemetryData?.fuelAvgConsumption ?? 0,
-        fuelRangeKm: telemetryData?.fuelRangeKm ?? 0,
-        fuelWarning: telemetryData?.fuelWarning ?? false,
+        fuelLiters: telemetryData?.truck?.fuel ?? 0,
+        fuelCapacityLiters: telemetryData?.truck?.fuelCapacity ?? 0,
+        fuelAvgConsumption: telemetryData?.truck?.fuelAvgConsumption ?? 0,
+        fuelRangeKm: telemetryData?.truck?.fuelRange ?? 0,
+        fuelWarning: telemetryData?.truck?.fuelWarning ?? false,
       };
 
   const capacity = currentData.fuelCapacityLiters || 1;

@@ -53,11 +53,11 @@ export const Tachometer: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
   const currentData: TachometerData = isDemoMode
     ? demoState
     : {
-        engineRpm: Math.round(telemetryData?.engineRpm ?? 0),
-        engineRpmMax: telemetryData?.engineRpmMax ?? 2500,
-        motorBrake: telemetryData?.motorBrake ?? false,
-        truckId: telemetryData?.truckId ?? '',
-        truckBrandId: telemetryData?.truckBrandId ?? '',
+        engineRpm: Math.round(telemetryData?.truck?.engineRpm ?? 0),
+        engineRpmMax: telemetryData?.truck?.engineRpmMax ?? 2500,
+        motorBrake: telemetryData?.truck?.motorBrake ?? false,
+        truckId: telemetryData?.truck?.id ?? '',
+        truckBrandId: telemetryData?.truck?.brandId ?? '',
       };
 
   // Carrega as configurações do caminhão atual
