@@ -1,3 +1,4 @@
+// src/components/gadgets/core/SpeedAlert.tsx
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -91,7 +92,7 @@ export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
       >
         {/* Valor do Limite */}
         <span className="text-4xl font-black text-slate-900 tracking-tighter leading-none font-sans">
-          {displayedLimit > 0 ? displayedLimit : '--'}
+          {displayedLimit > 0 ? displayedLimit.toFixed(0) : '--'}
         </span>
 
         {/* Unidade */}

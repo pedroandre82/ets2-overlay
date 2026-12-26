@@ -12,7 +12,7 @@ interface CruiseControlData {
 
 export const CruiseControl: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
   // Estado de memória da última velocidade gravada no Cruise Control
-  const [lastSetSpeed, setLastSetSpeed] = useState<number>(80);
+  const [lastSetSpeed, setLastSetSpeed] = useState<number>(0);
 
   // Estado de simulação para o Modo DEMO
   const [demoState, setDemoState] = useState<CruiseControlData>({
@@ -41,8 +41,8 @@ export const CruiseControl: React.FC<GadgetProps> = ({ isDemoMode = false, data 
     ? demoState
     : {
         cruiseControl: telemetryData?.truck?.cruiseControl ?? false,
-        cruiseControlSpeedKmh: Math.round(telemetryData?.truck?.cruiseControlSpeed ?? 0) * 3.6, // Convertendo m/s para km/h
-        speedKmh: Math.round(telemetryData?.truck?.speed ?? 0) * 3.6, // Convertendo m/s para km/h
+        cruiseControlSpeedKmh: Math.floor((telemetryData?.truck?.cruiseControlSpeed ?? 0) * 3.6), // Convertendo m/s para km/h
+        speedKmh: Math.floor((telemetryData?.truck?.speed ?? 0) * 3.6), // Convertendo m/s para km/h
       };
 
   // Mantém em memória a última velocidade válida (> 0)

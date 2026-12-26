@@ -1,3 +1,4 @@
+// server/index.js
 const { WebSocketServer } = require('ws');
 const { truckSimTelemetry } = require('trucksim-telemetry');
 

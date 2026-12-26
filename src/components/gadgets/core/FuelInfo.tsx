@@ -38,7 +38,7 @@ export const FuelInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =>
         fuelLiters: telemetryData?.truck?.fuel ?? 0,
         fuelCapacityLiters: telemetryData?.truck?.fuelCapacity ?? 0,
         fuelAvgConsumption: telemetryData?.truck?.fuelAvgConsumption ?? 0,
-        fuelRangeKm: telemetryData?.truck?.fuelRange ?? 0,
+        fuelRangeKm: telemetryData?.truck?.fuelRange ? telemetryData?.truck?.fuelRange / 1000 : 0, // Convertendo metros para km
         fuelWarning: telemetryData?.truck?.fuelWarning ?? false,
       };
 
@@ -151,7 +151,7 @@ export const FuelInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =>
         <div className="w-full space-y-1">
           <div className="flex items-center justify-between text-[10px]">
             <span className="font-bold text-slate-200">
-              {currentData.fuelLiters} / {capacity} L
+              {currentData.fuelLiters.toFixed(0)} / {capacity} L
             </span>
             <span className={`font-bold ${isLow ? 'text-red-400' : 'text-cyan-300'}`}>
               {fuelPct}%

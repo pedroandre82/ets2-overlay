@@ -1,3 +1,4 @@
+// src/contexts/TelemetryContext.tsx
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';

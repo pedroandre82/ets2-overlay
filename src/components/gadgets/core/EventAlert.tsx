@@ -19,13 +19,14 @@ interface DisplayEvent {
 
 // Formata strings brancas de infração da SDK para inglês legível
 const formatOffence = (rawOffence: string): string => {
-  if (!rawOffence) return 'TRAFFIC VIOLATION';
-  const lower = rawOffence.toLowerCase();
-  if (lower.includes('speed')) return 'SPEEDING';
-  if (lower.includes('red') || lower.includes('light')) return 'RED LIGHT';
-  if (lower.includes('crash') || lower.includes('collision')) return 'ACCIDENT / CRASH';
-  if (lower.includes('wrong') || lower.includes('way')) return 'WRONG WAY';
-  if (lower.includes('rest') || lower.includes('sleeper')) return 'REST REQUIRED';
+  if (!rawOffence) return 'FINED';
+  // const lower = rawOffence.toLowerCase();
+  // if (lower === 'no_lights') return 'NO LIGHTS';
+  // if (lower.includes('speed')) return 'SPEEDING';
+  // if (lower.includes('red') && lower.includes('light')) return 'RED LIGHT';
+  // if (lower.includes('crash') || lower.includes('collision')) return 'CRASH';
+  // if (lower.includes('wrong') || lower.includes('way')) return 'WRONG WAY';
+  // if (lower.includes('rest') || lower.includes('sleeper')) return 'REST REQUIRED';
   return rawOffence.toUpperCase().replace(/_/g, ' ');
 };
 
@@ -219,11 +220,11 @@ export const EventAlertGadget: React.FC<GadgetProps> = ({ isDemoMode = false, da
       </div>
 
       {/* Rodapé / Status Bar */}
-      <div className={`w-full ${activeEvent.colorScheme.badgeBg} rounded text-center py-0.5 border border-white/5`}>
+      {/* <div className={`w-full ${activeEvent.colorScheme.badgeBg} rounded text-center py-0.5 border border-white/5`}>
         <span className="text-[7px] font-bold uppercase tracking-widest">
           LOGGED
         </span>
-      </div>
+      </div> */}
     </div>
   );
 };

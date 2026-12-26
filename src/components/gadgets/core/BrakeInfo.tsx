@@ -222,7 +222,7 @@ export const BrakeInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =
       </div>
 
       {/* 2. SEÇÃO MEIO (~20%): Pressão do Ar (AIR) */}
-      <div className="w-[20%] h-full flex flex-col items-center justify-center bg-slate-950/60 border border-slate-800/80 rounded p-1 border-r border-slate-800/80 shrink-0">
+      <div className="w-[20%] h-full flex flex-col items-center justify-center bg-slate-950/60 border border-slate-800/80 rounded p-1 border-r shrink-0">
         <span
           className={`text-[8px] font-extrabold uppercase tracking-wider ${
             currentData.airPressureWarning ? 'text-red-400 animate-pulse' : 'text-slate-400'
@@ -253,7 +253,7 @@ export const BrakeInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) =
           <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
         </svg>
         <span className={`text-xs font-bold leading-tight mt-0.5 whitespace-nowrap ${tempColorClass}`}>
-          {temp > 0 ? `${temp}°C` : '--'}
+          {`${temp.toFixed(0)}°C`}
         </span>
       </div>
     </div>

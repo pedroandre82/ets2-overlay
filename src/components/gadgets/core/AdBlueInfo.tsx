@@ -98,7 +98,7 @@ export const AdBlueInfo: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
       <div className="flex items-baseline justify-between my-auto px-0.5">
         <div className="flex items-baseline gap-1">
           <span className={`text-base font-black leading-none ${isLow ? 'text-red-400' : 'text-slate-100'}`}>
-            {currentData.adblueLiters}
+            {(currentData.adblueLiters).toFixed(0)}
           </span>
           <span className="text-[9px] text-slate-400 font-bold">/ {capacity} L</span>
         </div>
