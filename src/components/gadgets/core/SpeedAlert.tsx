@@ -1,15 +1,21 @@
 // src/components/gadgets/core/SpeedAlert.tsx
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GadgetProps } from '@/types/gadget';
+import { useTelemetry } from '@/contexts/TelemetryContext';
 import { NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
 
 export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
-  const [speedLimit, setSpeedLimit] = useState<number>(80);
-  const [displayedLimit, setDisplayedLimit] = useState<number>(80);
+  const { onEvent } = useTelemetry();
+
+  const telemetryData = data as NormalizedTelemetryData | undefined;
+  const initialLimitKmh = telemetryData?.navigation?.speedLimit
+    ? Math.round(telemetryData.navigation.speedLimit * 3.6)
+    : 0;
+  
+  const [displayedLimit, setDisplayedLimit] = useState<number>(initialLimitKmh);
   const [animPhase, setAnimPhase] = useState<'idle' | 'exit' | 'enter'>('idle');
-  const prevLimitRef = useRef<number>(80);
 
   // Animação em 2 etapas: Encolher -> Trocar Valor -> Expansão com Bounce
   const animateLimitChange = (newLimit: number) => {
@@ -33,35 +39,27 @@ export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false, data }) 
     if (!isDemoMode) return;
 
     const interval = setInterval(() => {
-      setSpeedLimit((prev) => {
+      setDisplayedLimit((prev) => {
         const nextValue = prev === 80 ? 60 : prev === 60 ? 110 : 80;
         animateLimitChange(nextValue);
         return nextValue;
       });
-    }, 5000);
+    }, 4000);
 
     return () => clearInterval(interval);
   }, [isDemoMode]);
 
-  // --- TELEMETRIA REAL ---
   useEffect(() => {
     if (isDemoMode) return;
 
-    const telemetryData = data as NormalizedTelemetryData | undefined;
-    // limite de velocidade convertido de m/s para km/h (x3.6)
-    const currentLimit = (telemetryData?.navigation?.speedLimit ?? 0) * 3.6;
+    const unsubscribe = onEvent('SPEED_LIMIT_CHANGED', (payload: { speedLimit: number }) => {
+      const newLimitKmh = Math.round((payload?.speedLimit ?? 0) * 3.6);
 
-    if (currentLimit !== prevLimitRef.current) {
-      prevLimitRef.current = currentLimit;
-      setSpeedLimit(currentLimit);
+      animateLimitChange(newLimitKmh);
+    });
 
-      if (currentLimit > 0) {
-        animateLimitChange(currentLimit);
-      } else {
-        setDisplayedLimit(0);
-      }
-    }
-  }, [data, isDemoMode]);
+    return () => unsubscribe();
+  }, [isDemoMode, onEvent]);
 
   // Estilização dinâmica por fase da animação
   let animClasses = 'scale-100 opacity-100 shadow-black/50 border-red-600';
