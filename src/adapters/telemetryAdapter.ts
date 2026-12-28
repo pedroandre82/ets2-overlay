@@ -1,3 +1,4 @@
+// src/adapters/telemetryAdapter.ts
 /**
  * Adaptador Unificado e Contrato de Telemetria ETS2 / ATS (v2.0)
  * Base de Dados Imutável para Gadgets do Overlay
@@ -330,49 +331,181 @@ export interface NavigationData {
 // 8. EVENTOS DA VIAGEM & FRETE
 // ============================================================================
 export interface FineEvent {
-  offence: string;
-  amount: number;
+  fineOffence: string;
+  fineAmount: number;
 }
 
-export interface RefuelEvent {
-  amount: number; // litros
-  payed: boolean;
+export interface RefuelPaidEvent {
+  refuelAmount: number; // litros
 }
 
 export interface TollgateEvent {
-  payAmount: number;
+  tollgatePayAmount: number;
 }
 
-export interface SpecialTransportEvent {
-  type: 'ferry' | 'train';
-  payAmount: number;
-  sourceId: string;
-  sourceName: string;
-  targetId: string;
-  targetName: string;
+export interface FerryEvent {
+  ferrySourceId: string;
+  ferrySourceName: string;
+  ferryTargetId: string;
+  ferryTargetName: string;
+  ferryPayAmount: number;
 }
 
-export interface JobDeliveryEvent {
-  deliveryTimeMinutes: number;
-  earnedXp: number;
-  revenue: number;
-  cargoDamage: number; // 0.0 a 1.0
-  distanceKm: number;
-  autoparkUsed: boolean;
-  autoloadUsed: boolean;
+export interface TrainEvent {
+  trainSourceId: string;
+  trainSourceName: string;
+  trainTargetId: string;
+  trainTargetName: string;
+  trainPayAmount: number;
 }
 
-export interface JobCancellationEvent {
-  penalty: number;
+export interface CruiseControlEvent {
+  cruiseControl: boolean;
+  cruiseControlSpeed: number; // m/s
 }
 
-export interface EventRegistry {
-  fine: FineEvent | null;
-  refuel: RefuelEvent | null;
-  tollgate: TollgateEvent | null;
-  transport: SpecialTransportEvent | null;
-  delivery: JobDeliveryEvent | null;
-  cancellation: JobCancellationEvent | null;
+export interface AirPressureEmergencyEvent {
+  airPressure: number;
+  airPressureEmergency: boolean;
+  airPressureEmergencyFactor: number;
+}
+
+export interface GearChangeEvent {
+  gear: number;
+  gearDashboard: number;
+}
+
+export interface RefuelEvent {
+  fuel: number;
+  fuelAvgConsumption: number;
+  fuelCapacity: number;
+  fuelRange: number;
+}
+
+export interface RetarderEvent {
+  retarderStepCount: number;
+  retarderBrake: number;
+}
+
+export interface AirPressureWarningEvent {
+  airPressure: number;
+  airPressureWarning: boolean;
+  airPressureWarningFactor: number;
+}
+
+export interface FuelWarningEvent {
+  fuel: number;
+  fuelAvgConsumption: number;
+  fuelCapacity: number;
+  fuelRange: number;
+  fuelWarning: boolean;
+  fuelWarningFactor: number;
+}
+
+export interface AdBlueWarningEvent {
+  adBlue: number;
+  adBlueCapacity: number;
+  adBlueWarning: boolean;
+  adBlueWarningFactor: number;
+}
+
+export interface OilPressureWarningEvent {
+  oilPressure: number;
+  oilPressureWarning: boolean;
+  oilPressureWarningFactor: number;
+  oilTemperature: number;
+}
+
+export interface WaterTemperatureWarningEvent {
+  waterTemperature: number;
+  waterTemperatureWarning: boolean;
+  waterTemperatureWarningFactor: number;
+}
+
+export interface BatteryVoltageWarningEvent {
+  batteryVoltage: number;
+  batteryVoltageWarning: boolean;
+  batteryVoltageWarningFactor: number;
+}
+
+export type WarningEvent = 
+  | AirPressureWarningEvent
+  | AdBlueWarningEvent
+  | BatteryVoltageWarningEvent
+  | FuelWarningEvent
+  | OilPressureWarningEvent
+  | WaterTemperatureWarningEvent;
+
+export interface JobStartedEvent {
+  cargo: string;
+  cargoId: string;
+  cargoMass: number;
+  unitMass: number;
+  unitCount: number;
+  citySrcId: string;
+  citySrc: string;
+  compSrcId: string;
+  compSrc: string;
+  cityDstId: string;
+  cityDst: string;
+  compDstId: string;
+  compDst: string;
+  jobIncome: number;
+  jobMarket: string;
+  specialJob: boolean;
+  jobStartingTime: number;
+  plannedDistanceKm: number;
+  timeAbsDelivery: number;
+}
+
+export interface JobDeliveredEvent {
+  cargo: string;
+  cargoId: string;
+  cargoMass: number;
+  unitMass: number;
+  unitCount: number;
+  citySrcId: string;
+  citySrc: string;
+  compSrcId: string;
+  compSrc: string;
+  cityDstId: string;
+  cityDst: string;
+  compDstId: string;
+  compDst: string;
+  specialJob: boolean;
+  jobMarket: string;
+  plannedDistanceKm: number;
+  timeAbsDelivery: number;
+  jobStartingTime: number;
+  jobFinishedTime: number;
+  jobDeliveredAutoparkUsed: boolean;
+  jobDeliveredAutoloadUsed: boolean;
+  jobDeliveredCargoDamage: number;
+  jobDeliveredDeliveryTime: number;
+  jobDeliveredDistanceKm: number;
+  jobDeliveredEarnedXp: number;
+  jobDeliveredRevenue: number;
+}
+
+export interface JobCancelledEvent {
+  cargo: string;
+  cargoId: string;
+  cargoMass: number;
+  unitMass: number;
+  unitCount: number;
+  citySrcId: string;
+  citySrc: string;
+  compSrcId: string;
+  compSrc: string;
+  cityDstId: string;
+  cityDst: string;
+  compDstId: string;
+  compDst: string;
+  specialJob: boolean;
+  jobMarket: string;
+  plannedDistanceKm: number;
+  jobCancelledPenalty: number;
+  jobStartingTime: number;
 }
 
 // ============================================================================
@@ -385,7 +518,6 @@ export interface NormalizedTelemetryData {
   job: JobData;
   cargo: CargoData;
   navigation: NavigationData;
-  events: EventRegistry;
 }
 
 // ============================================================================
@@ -493,66 +625,6 @@ export const adaptTelemetryData = (raw: any): NormalizedTelemetryData => {
         wheels: trWheels,
       };
     });
-
-  // 3. Processamento de Eventos (Nulos por padrão quando inativos)
-  const fine: FineEvent | null = src.fined
-    ? {
-        offence: String(src.fineOffence ?? ''),
-        amount: Number(src.fineAmount ?? 0),
-      }
-    : null;
-
-  const refuel: RefuelEvent | null = src.refuel
-    ? {
-        amount: Number(src.refuelAmount ?? 0),
-        payed: Boolean(src.refuelPayed),
-      }
-    : null;
-
-  const tollgate: TollgateEvent | null = src.tollgate
-    ? {
-        payAmount: Number(src.tollgatePayAmount ?? 0),
-      }
-    : null;
-
-  let transport: SpecialTransportEvent | null = null;
-  if (src.ferry) {
-    transport = {
-      type: 'ferry',
-      payAmount: Number(src.ferryPayAmount ?? 0),
-      sourceId: String(src.ferrySourceId ?? ''),
-      sourceName: String(src.ferrySourceName ?? ''),
-      targetId: String(src.ferryTargetId ?? ''),
-      targetName: String(src.ferryTargetName ?? ''),
-    };
-  } else if (src.train) {
-    transport = {
-      type: 'train',
-      payAmount: Number(src.trainPayAmount ?? 0),
-      sourceId: String(src.trainSourceId ?? ''),
-      sourceName: String(src.trainSourceName ?? ''),
-      targetId: String(src.trainTargetId ?? ''),
-      targetName: String(src.trainTargetName ?? ''),
-    };
-  }
-
-  const delivery: JobDeliveryEvent | null = src.jobDelivered
-    ? {
-        deliveryTimeMinutes: Number(src.jobDeliveredDeliveryTime ?? 0),
-        earnedXp: Number(src.jobDeliveredEarnedXp ?? 0),
-        revenue: Number(src.jobDeliveredRevenue ?? 0),
-        cargoDamage: Number(src.jobDeliveredCargoDamage ?? 0),
-        distanceKm: Number(src.jobDeliveredDistanceKm ?? 0),
-        autoparkUsed: Boolean(src.jobDeliveredAutoparkUsed),
-        autoloadUsed: Boolean(src.jobDeliveredAutoloadUsed),
-      }
-    : null;
-
-  const cancellation: JobCancellationEvent | null = src.jobCancelled
-    ? {
-        penalty: Number(src.jobCancelledPenalty ?? 0),
-      }
-    : null;
 
   return {
     system: {
@@ -746,14 +818,6 @@ export const adaptTelemetryData = (raw: any): NormalizedTelemetryData => {
       routeDistance: Number(src.routeDistance ?? 0),
       routeTime: Number(src.routeTime ?? 0),
       speedLimit: Number(src.speedLimit ?? 0),
-    },
-    events: {
-      fine,
-      refuel,
-      tollgate,
-      transport,
-      delivery,
-      cancellation,
     },
   };
 };
@@ -954,14 +1018,6 @@ export function createEmptyTelemetryData(): NormalizedTelemetryData {
       routeDistance: 0,
       routeTime: 0,
       speedLimit: 0,
-    },
-    events: {
-      fine: null,
-      refuel: null,
-      tollgate: null,
-      transport: null,
-      delivery: null,
-      cancellation: null,
     },
   };
 }
