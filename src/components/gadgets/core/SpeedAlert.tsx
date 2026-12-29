@@ -3,18 +3,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { GadgetProps } from '@/types/gadget';
-import { useTelemetry } from '@/contexts/TelemetryContext';
-import { NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
+import { useTelemetryEvents } from '@/contexts/TelemetryContext';
 
-export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
-  const { onEvent } = useTelemetry();
+export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
+  const { onEvent, getSnapshot } = useTelemetryEvents();
 
-  const telemetryData = data as NormalizedTelemetryData | undefined;
-  const initialLimitKmh = telemetryData?.navigation?.speedLimit
-    ? Math.round(telemetryData.navigation.speedLimit * 3.6)
-    : 0;
-  
-  const [displayedLimit, setDisplayedLimit] = useState<number>(initialLimitKmh);
+  // Valor inicial do limite de velocidade (em km/h)
+  const initialData = getSnapshot();
+  const [displayedLimit, setDisplayedLimit] = useState<number>(initialData?.navigation.speedLimit ? Math.round(initialData.navigation.speedLimit * 3.6) : 0);
   const [animPhase, setAnimPhase] = useState<'idle' | 'exit' | 'enter'>('idle');
 
   // Animação em 2 etapas: Encolher -> Trocar Valor -> Expansão com Bounce

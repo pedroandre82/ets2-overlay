@@ -34,7 +34,7 @@ telemetry.on('connected', () => {
   console.log('[SDK] Conectado ao jogo (ETS2/ATS)!');
   broadcast({
     type: 'EVENT',
-    name: 'SDK_CONNECTED',
+    name: 'SDK_STATUS',
     payload: { connected: true, timestamp: Date.now() },
   });
 });
@@ -43,8 +43,17 @@ telemetry.on('disconnected', () => {
   console.log('[SDK] Desconectado do jogo.');
   broadcast({
     type: 'EVENT',
-    name: 'SDK_DISCONNECTED',
+    name: 'SDK_STATUS',
     payload: { connected: false, timestamp: Date.now() },
+  });
+});
+
+telemetry.on('pause', (isPaused) => {
+  console.log(`[Event] Jogo ${isPaused ? 'pausado' : 'retomado'}`);
+  broadcast({
+    type: 'EVENT',
+    name: 'PAUSE_STATUS',
+    payload: { isPaused },
   });
 });
 

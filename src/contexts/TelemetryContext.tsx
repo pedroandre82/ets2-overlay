@@ -1,23 +1,32 @@
-// src/contexts/TelemetryContext.tsx
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { adaptTelemetryData, NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
 
-interface TelemetryContextType {
-  data: NormalizedTelemetryData | null;
-  rawData: any | null;
+// Contexto de Eventos e Estado do Sistema
+interface TelemetryEventContextType {
   isConnected: boolean;
   isDemoMode: boolean;
   onEvent: (eventName: string, callback: (payload: any) => void) => () => void;
+  getSnapshot: () => NormalizedTelemetryData | null;
 }
 
-const TelemetryContext = createContext<TelemetryContextType>({
-  data: null,
-  rawData: null,
+// Contexto de Dados Contínuos (Atualiza constantemente)
+interface TelemetryDataContextType {
+  data: NormalizedTelemetryData | null;
+  rawData: any | null;
+}
+
+const TelemetryEventContext = createContext<TelemetryEventContextType>({
   isConnected: false,
   isDemoMode: true,
   onEvent: () => () => {},
+  getSnapshot: () => null,
+});
+
+const TelemetryDataContext = createContext<TelemetryDataContextType>({
+  data: null,
+  rawData: null,
 });
 
 export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -25,7 +34,8 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [rawData, setRawData] = useState<any | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(false);
 
-  // Referência estática em memória para o comando de debug no console F12
+  // Referência silenciosa do último snapshot para a função getSnapshot()
+  const lastDataRef = useRef<NormalizedTelemetryData | null>(null);
   const lastRawPayloadRef = useRef<any>(null);
 
   // Gerenciador interno de inscrições de eventos (Event Bus)
@@ -34,12 +44,13 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Lê a variável de ambiente para decidir se roda em Modo DEMO
   const envDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
+  // Função síncrona para "espiar" a telemetria atual sem se inscrever nos re-renders de 50ms
+  const getSnapshot = useCallback(() => lastDataRef.current, []);
+
   // Registra a função getRawTelemetry no console do navegador (F12)
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      (window as any).getRawTelemetry = () => {
-        return lastRawPayloadRef.current;
-      };
+      (window as any).getRawTelemetry = () => lastRawPayloadRef.current;
     }
   }, []);
 
@@ -87,9 +98,14 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               setRawData(rawPayload);
 
               const normalizedData = adaptTelemetryData(rawPayload);
+              
+              // Atualiza a Ref silenciosa primeiro (para o getSnapshot)
+              lastDataRef.current = normalizedData;
+              
+              // Atualiza o estado contínuo (dispara render nos consumidores do useTelemetryData)
               setData(normalizedData);
             } 
-            // 2. Disparo de Evento Discreto
+            // 2. Disparo de Evento Discreto (Pub/Sub)
             else if (message.type === 'EVENT' && message.name) {
               const listeners = eventListenersRef.current.get(message.name);
               if (listeners) {
@@ -136,10 +152,22 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const isDemoMode = envDemoMode;
 
   return (
-    <TelemetryContext.Provider value={{ data, rawData, isConnected, isDemoMode, onEvent }}>
-      {children}
-    </TelemetryContext.Provider>
+    <TelemetryEventContext.Provider value={{ isConnected, isDemoMode, onEvent, getSnapshot }}>
+      <TelemetryDataContext.Provider value={{ data, rawData }}>
+        {children}
+      </TelemetryDataContext.Provider>
+    </TelemetryEventContext.Provider>
   );
 };
 
-export const useTelemetry = () => useContext(TelemetryContext);
+/**
+ * Hook para gadgets orientados a eventos (ex: SpeedAlert, SystemStatus, Alertas de Multa).
+ * NÃO RE-RENDERIZA durante o loop continuo de 50ms!
+ */
+export const useTelemetryEvents = () => useContext(TelemetryEventContext);
+
+/**
+ * Hook para gadgets de fluxo continuo (ex: SpeedAndGear, FuelInfo, Tachometer).
+ * Re-renderiza a 20 Hz (a cada 50ms) conforme os dados chegam.
+ */
+export const useTelemetryData = () => useContext(TelemetryDataContext);

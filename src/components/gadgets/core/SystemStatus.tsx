@@ -1,31 +1,56 @@
+// src/components/gadgets/core/SystemStatus.tsx
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { GadgetProps } from '@/types/gadget';
-import { NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
+import { useTelemetryEvents } from '@/contexts/TelemetryContext';
 
-interface SystemStatusData {
-  serverConnected: boolean;
-  gameConnected: boolean;
-  gamePaused: boolean;
-}
+export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
+  const { onEvent, isConnected, getSnapshot } = useTelemetryEvents();
 
-export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
-  const demoData: SystemStatusData = {
-    serverConnected: true,
-    gameConnected: false,
-    gamePaused: false,
-  };
+  const initialData = getSnapshot();
+  
+  const [serverConnected, setServerConnected] = useState<boolean>(true); // Inicialmente assume que o servidor está conectado
+  const [gameConnected, setGameConnected] = useState<boolean>(initialData?.system?.sdkActive ?? false);
+  const [gamePaused, setGamePaused] = useState<boolean>(initialData?.system?.paused ?? false);
+  
+  // MODO DEMO: Dados simulados para exibição
+  useEffect(() => {
+    if (!isDemoMode) return;
 
-  const telemetryData = data as NormalizedTelemetryData | undefined;
+    setServerConnected(true);
+    setGameConnected(false);
+    setGamePaused(false);
 
-  const status: SystemStatusData = isDemoMode
-    ? demoData
-    : {
-        serverConnected: telemetryData?.system?.serverConnected ?? false,
-        gameConnected: telemetryData?.system?.sdkActive ?? false,
-        gamePaused: telemetryData?.system?.paused ?? false,
-      };
+  }, [isDemoMode]);
+
+  // Atualiza o estado com base nos eventos recebidos da telemetria
+  useEffect(() => {
+    if (isDemoMode) return;
+
+    const unsubSDK = onEvent('SDK_STATUS', (payload: { connected: boolean }) => {
+      setGameConnected(payload.connected);
+    });
+
+    const unsubPause = onEvent('PAUSE_STATUS', (payload: { isPaused: boolean }) => {
+      setGamePaused(payload.isPaused);
+    });
+
+    return () => {
+      unsubSDK();
+      unsubPause();
+    };
+  }, [isDemoMode, onEvent]);
+
+  // Atualiza o estado do servidor com base na conexão WebSocket
+  useEffect(() => {
+    if (isDemoMode) {
+      setServerConnected(true);
+      return;
+    }
+
+    setServerConnected(isConnected);
+  }, [isConnected, isDemoMode]);
 
   return (
     <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-2 flex flex-col justify-between text-xs font-mono select-none backdrop-blur-sm">
@@ -38,11 +63,11 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false, data }
           <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full ${
-                status.serverConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'
+                serverConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'
               }`}
             />
-            <span className={status.serverConnected ? 'text-emerald-400 font-semibold' : 'text-red-400'}>
-              {status.serverConnected ? 'ON' : 'OFF'}
+            <span className={serverConnected ? 'text-emerald-400 font-semibold' : 'text-red-400'}>
+              {serverConnected ? 'ON' : 'OFF'}
             </span>
           </div>
         </div>
@@ -53,11 +78,11 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false, data }
           <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full ${
-                status.gameConnected ? 'bg-cyan-400' : 'bg-red-500'
+                gameConnected ? 'bg-cyan-400' : 'bg-red-500'
               }`}
             />
-            <span className={status.gameConnected ? 'text-cyan-400 font-semibold' : 'text-red-400'}>
-              {status.gameConnected ? 'ON' : 'OFF'}
+            <span className={gameConnected ? 'text-cyan-400 font-semibold' : 'text-red-400'}>
+              {gameConnected ? 'ON' : 'OFF'}
             </span>
           </div>
         </div>
@@ -69,17 +94,17 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false, data }
             className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
               isDemoMode
                 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                : !status.gameConnected
+                : !gameConnected
                 ? 'bg-slate-800 text-slate-500'
-                : status.gamePaused
+                : gamePaused
                 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                 : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
             }`}
           >
             { isDemoMode
               ? 'DEMO' 
-              : !status.gameConnected ? 'UNAVAILABLE' 
-              : status.gamePaused ? 'PAUSED' 
+              : !gameConnected ? 'UNAVAILABLE' 
+              : gamePaused ? 'PAUSED' 
               : 'ON GAME'}
           </span>
         </div>
