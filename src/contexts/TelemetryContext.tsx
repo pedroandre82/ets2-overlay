@@ -3,7 +3,10 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { adaptTelemetryData, NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
 
-// Contexto de Eventos e Estado do Sistema
+/**
+ * Context type for event-driven and system status updates.
+ * Does NOT trigger re-renders during the continuous 50ms loop!
+ */
 interface TelemetryEventContextType {
   isConnected: boolean;
   isDemoMode: boolean;
@@ -11,15 +14,19 @@ interface TelemetryEventContextType {
   getSnapshot: () => NormalizedTelemetryData | null;
 }
 
-// Contexto de Dados Contínuos (Atualiza constantemente)
+/**
+ * Context type for continuous telemetry data flow.
+ * Triggers re-renders at 20 Hz (every 50ms) as data arrives.
+ */
 interface TelemetryDataContextType {
   data: NormalizedTelemetryData | null;
   rawData: any | null;
 }
 
+// Initial context values for TelemetryEventContext and TelemetryDataContext
 const TelemetryEventContext = createContext<TelemetryEventContextType>({
   isConnected: false,
-  isDemoMode: true,
+  isDemoMode: false,
   onEvent: () => () => {},
   getSnapshot: () => null,
 });
@@ -30,31 +37,43 @@ const TelemetryDataContext = createContext<TelemetryDataContextType>({
 });
 
 export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // State for normalized telemetry data and raw payload
   const [data, setData] = useState<NormalizedTelemetryData | null>(null);
   const [rawData, setRawData] = useState<any | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(false);
 
-  // Referência silenciosa do último snapshot para a função getSnapshot()
+  // Silent references to hold the last telemetry data and raw payload without triggering re-renders
   const lastDataRef = useRef<NormalizedTelemetryData | null>(null);
   const lastRawPayloadRef = useRef<any>(null);
 
-  // Gerenciador interno de inscrições de eventos (Event Bus)
+  // Ref to hold event listeners for the Pub/Sub system
   const eventListenersRef = useRef<Map<string, Set<(payload: any) => void>>>(new Map());
 
-  // Lê a variável de ambiente para decidir se roda em Modo DEMO
+  // Determine if the application is running in demo mode based on environment variable
   const envDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
-  // Função síncrona para "espiar" a telemetria atual sem se inscrever nos re-renders de 50ms
-  const getSnapshot = useCallback(() => lastDataRef.current, []);
+  /**
+   * Synchronous snapshot retrieval function for the latest telemetry data.
+   * Allows gadgets to access the most recent data without waiting for a re-render.
+   */
+  const getSnapshot = useCallback(() => {
+    if (!lastDataRef.current) {
+      console.warn('[TelemetrySnapshot] ⚠️ getSnapshot() called before the first telemetry packet was received.');
+    }
+    return lastDataRef.current;
+  }, []);
 
-  // Registra a função getRawTelemetry no console do navegador (F12)
+  // Expose the last raw telemetry payload to the global window object for debugging purposes
   useEffect(() => {
     if (typeof window !== 'undefined') {
       (window as any).getRawTelemetry = () => lastRawPayloadRef.current;
     }
   }, []);
 
-  // Sistema Pub/Sub para inscrições de eventos
+  /**
+   * Registers an event listener for a specific telemetry event.
+   * Returns an unsubscribe function to remove the listener when no longer needed.
+   */
   const onEvent = useCallback((eventName: string, callback: (payload: any) => void) => {
     if (!eventListenersRef.current.has(eventName)) {
       eventListenersRef.current.set(eventName, new Set());
@@ -62,16 +81,19 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const listeners = eventListenersRef.current.get(eventName)!;
     listeners.add(callback);
+    console.log(`[TelemetryBus] 📌 Listener for event "${eventName}" added. Total listeners: ${listeners.size}`);
 
-    // Retorna a função de unsubscribe para limpeza no unmount
+    // Return an unsubscribe function to remove the listener when no longer needed
     return () => {
       listeners.delete(callback);
+      console.log(`[TelemetryBus] 🔌 Listener for event "${eventName}" removed. Remaining listeners: ${listeners.size}`);
       if (listeners.size === 0) {
         eventListenersRef.current.delete(eventName);
       }
     };
   }, []);
 
+  // Main WebSocket lifecycle management effect for connecting to the telemetry server and handling messages
   useEffect(() => {
     if (envDemoMode) return;
 
@@ -80,10 +102,11 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const connect = () => {
       try {
+        console.log('[TelemetryClient] 🔄 Connecting to WebSocket server (ws://localhost:8080)...');
         ws = new WebSocket('ws://localhost:8080');
 
         ws.onopen = () => {
-          console.log('[TelemetryClient] Conectado ao servidor de telemetria!');
+          console.log('[TelemetryClient] ✅ Connected successfully to telemetry server!');
           setIsConnected(true);
         };
 
@@ -91,44 +114,49 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           try {
             const message = JSON.parse(event.data);
 
-            // 1. Snapshot Contínuo de Telemetria
+            // 1. Continuous Telemetry Data Flow (Normalized Data)
             if (message.type === 'TELEMETRY' || (!message.type && !message.name)) {
               const rawPayload = message.payload || message;
               lastRawPayloadRef.current = rawPayload;
               setRawData(rawPayload);
 
               const normalizedData = adaptTelemetryData(rawPayload);
-              
-              // Atualiza a Ref silenciosa primeiro (para o getSnapshot)
               lastDataRef.current = normalizedData;
-              
-              // Atualiza o estado contínuo (dispara render nos consumidores do useTelemetryData)
               setData(normalizedData);
             } 
-            // 2. Disparo de Evento Discreto (Pub/Sub)
+
+            // 2. Discrete Event Handling (Pub/Sub System)
             else if (message.type === 'EVENT' && message.name) {
               const listeners = eventListenersRef.current.get(message.name);
-              if (listeners) {
-                listeners.forEach((callback) => {
-                  try {
-                    callback(message.payload);
-                  } catch (err) {
-                    console.error(`[TelemetryClient] Erro no callback do evento ${message.name}:`, err);
-                  }
-                });
+
+              // Diagnostic: Notify when an event is broadcasted but no gadget is listening
+              if (!listeners || listeners.size === 0) {
+                console.info(`[TelemetryEventBus] ℹ️ Event "${message.name}" received but no listeners are registered. Payload:`, message.payload);
+                return; // Exit early if no listeners are registered for this event
               }
+
+              console.log(`[TelemetryEventBus] 📣 Dispatching event "${message.name}" to ${listeners.size} listener(s). Payload:`, message.payload);
+              listeners.forEach((callback) => {
+                try {
+                  callback(message.payload);
+                } catch (err) {
+                  console.error(`[TelemetryEventBus] ❌ Error in event callback ${message.name}:`, err);
+                }
+              });
             }
           } catch (err) {
-            console.error('[TelemetryClient] Erro ao decodificar JSON do WebSocket:', err);
+            console.error('[TelemetryClient] ❌ Error decoding JSON from WebSocket:', err);
           }
         };
 
         ws.onclose = () => {
+          console.log('[TelemetryClient] ❌ Disconnected from telemetry server! Trying to reconnect in 3 seconds...');
           setIsConnected(false);
           reconnectTimeout = setTimeout(connect, 3000);
         };
 
         ws.onerror = () => {
+          console.error('[TelemetryClient] ❌ WebSocket encountered an error. Closing connection and attempting to reconnect...');
           ws?.close();
         };
       } catch (err) {
@@ -141,7 +169,7 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => {
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (ws) {
-        console.log('[TelemetryClient] Desconectado do servidor de telemetria!');
+        console.log('[TelemetryClient] ❌ Disconnected from telemetry server!');
         ws.onerror = null;
         ws.onclose = null;
         ws.close();
@@ -161,13 +189,13 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 };
 
 /**
- * Hook para gadgets orientados a eventos (ex: SpeedAlert, SystemStatus, Alertas de Multa).
- * NÃO RE-RENDERIZA durante o loop continuo de 50ms!
+ * Hook for event-driven and system status updates.
+ * Does NOT trigger re-renders during the continuous 50ms loop!
  */
 export const useTelemetryEvents = () => useContext(TelemetryEventContext);
 
 /**
- * Hook para gadgets de fluxo continuo (ex: SpeedAndGear, FuelInfo, Tachometer).
- * Re-renderiza a 20 Hz (a cada 50ms) conforme os dados chegam.
+ * Hook for continuous flow gadgets (e.g., FuelInfo, Tachometer).
+ * Re-renders at 20 Hz (every 50ms) as data arrives.
  */
 export const useTelemetryData = () => useContext(TelemetryDataContext);
