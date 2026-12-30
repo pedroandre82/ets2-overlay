@@ -10,11 +10,11 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
 
   const initialData = getSnapshot();
   
-  const [serverConnected, setServerConnected] = useState<boolean>(true); // Inicialmente assume que o servidor está conectado
+  const [serverConnected, setServerConnected] = useState<boolean>(isConnected); // Initial state based on WebSocket connection
   const [gameConnected, setGameConnected] = useState<boolean>(initialData?.system?.sdkActive ?? false);
   const [gamePaused, setGamePaused] = useState<boolean>(initialData?.system?.paused ?? false);
   
-  // MODO DEMO: Dados simulados para exibição
+  // DEMO MODE simulated data
   useEffect(() => {
     if (!isDemoMode) return;
 
@@ -24,7 +24,7 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
 
   }, [isDemoMode]);
 
-  // Atualiza o estado com base nos eventos recebidos da telemetria
+  // Listen for SDK_STATUS and PAUSE_STATUS events to update the game connection and pause state
   useEffect(() => {
     if (isDemoMode) return;
 
@@ -42,7 +42,7 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
     };
   }, [isDemoMode, onEvent]);
 
-  // Atualiza o estado do servidor com base na conexão WebSocket
+  // Update server connection status based on WebSocket connection changes
   useEffect(() => {
     if (isDemoMode) {
       setServerConnected(true);
@@ -54,10 +54,9 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
 
   return (
     <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-2 flex flex-col justify-between text-xs font-mono select-none backdrop-blur-sm">
-      {/* Indicadores de Status */}
       <div className="space-y-1 my-auto">
 
-        {/* Status do Servidor Backend */}
+        {/* Server Connection Status */}
         <div className="flex items-center justify-between">
           <span className="text-slate-400 text-[11px]">Server:</span>
           <div className="flex items-center gap-1.5">
@@ -72,7 +71,7 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
           </div>
         </div>
 
-        {/* Status do Jogo (SDK) */}
+        {/* Is the game connected */}
         <div className="flex items-center justify-between">
           <span className="text-slate-400 text-[11px]">SDK:</span>
           <div className="flex items-center gap-1.5">
@@ -87,7 +86,7 @@ export const SystemStatus: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
           </div>
         </div>
 
-        {/* Status de Pausa do Jogo */}
+        {/* Is the game paused */}
         <div className="flex items-center justify-between">
           <span className="text-slate-400 text-[11px]">State:</span>
           <span

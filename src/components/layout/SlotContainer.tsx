@@ -6,14 +6,14 @@ import React from 'react';
 import { SlotDefinition } from '@/types/layout';
 import { slotMapping } from '@/config/slotMapping.config';
 import { GADGET_REGISTRY, PlaceholderGadget } from '@/components/gadgets/registry';
-import { useTelemetry } from '@/contexts/TelemetryContext';
+import { useTelemetryEvents } from '@/contexts/TelemetryContext';
 
 interface SlotContainerProps {
   slot: SlotDefinition;
 }
 
 export const SlotContainer: React.FC<SlotContainerProps> = ({ slot }) => {
-  const { data, isDemoMode } = useTelemetry();
+  const { isDemoMode } = useTelemetryEvents();
   const gadgetKey = slotMapping[slot.id];
   const GadgetComponent = gadgetKey ? GADGET_REGISTRY[gadgetKey] : null;
 
@@ -29,7 +29,7 @@ export const SlotContainer: React.FC<SlotContainerProps> = ({ slot }) => {
       className="box-border p-1 pointer-events-auto"
     >
       {GadgetComponent ? (
-        <GadgetComponent data={data} isDemoMode={isDemoMode} />
+        <GadgetComponent isDemoMode={isDemoMode} />
       ) : (
         <PlaceholderGadget slotId={slot.id} width={slot.width} height={slot.height} />
       )}

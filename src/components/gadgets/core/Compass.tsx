@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { GadgetProps } from '@/types/gadget';
 import { NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
+import { useTelemetryData } from '@/contexts/TelemetryContext';
 
-// Retorna a sigla cardeal em inglês
+// Returns the cardinal direction (N, NE, E, SE, S, SW, W, NW) based on the given degree
 const getCardinalDirection = (deg: number): string => {
   const normalized = ((deg % 360) + 360) % 360;
   if (normalized >= 337.5 || normalized < 22.5) return 'N';
@@ -17,16 +18,18 @@ const getCardinalDirection = (deg: number): string => {
   return 'NW';
 };
 
-export const Compass: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
-  const [heading, setHeading] = useState<number>(0);
+export const Compass: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
+  const { data } = useTelemetryData();
 
-  // --- MODO DEMO: ROTAÇÃO CONTÍNUA LENTA DA FITA ---
+  const [demoHeading, setDemoHeading] = useState<number>(0);
+
+  // --- DEMO MODE: Simulate compass rotation ---
   useEffect(() => {
     if (!isDemoMode) return;
 
     let animFrameId: number;
     const animate = () => {
-      setHeading((prev) => (prev + 0.11) % 360);
+      setDemoHeading((prev) => (prev + 0.11) % 360);
       animFrameId = requestAnimationFrame(animate);
     };
 
@@ -34,48 +37,35 @@ export const Compass: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => 
     return () => cancelAnimationFrame(animFrameId);
   }, [isDemoMode]);
 
-  // --- TELEMETRIA REAL (ALINHADA COM O ADAPTER) ---
-  useEffect(() => {
-    if (isDemoMode) return;
-
-    const telemetryData = data as NormalizedTelemetryData | undefined;
-    
-    const rawRotationX = telemetryData?.truck?.rotationX ?? 0;
-    if (rawRotationX !== undefined && rawRotationX !== null) {
-      setHeading(Math.round((((360 - rawRotationX * 360)) % 360 + 360) % 360));
-    }
-  }, [data, isDemoMode]);
-
+  // --- REAL TELEMETRY DATA CALCULATION ---
   const telemetryData = data as NormalizedTelemetryData | undefined;
-  const hasData = isDemoMode || (telemetryData?.truck?.rotationX !== undefined && telemetryData?.truck?.rotationX !== null);
+  const rawRotationX = telemetryData?.truck?.rotationX;
+  const hasData = isDemoMode || (rawRotationX !== undefined && rawRotationX !== null);
 
-  // Marcadores da fita horizontal a cada 15 graus
+  // Calculate current heading directly during render (prevents double re-renders)
+  const realHeading = rawRotationX !== undefined && rawRotationX !== null
+    ? Math.round((((360 - rawRotationX * 360) % 360) + 360) % 360)
+    : 0;
+
+  const currentHeading = isDemoMode ? Math.round(demoHeading) : realHeading;
+  const cardinalText = getCardinalDirection(currentHeading);
+
+  // Generate compass markers for every 15 degrees, labeling cardinal directions (N, NE, E, SE, S, SW, W, NW) and minor ticks for other angles.
   const markers = [];
   for (let deg = 0; deg < 360; deg += 15) {
     let label = '';
     let isMain = false;
-    if (deg === 0) {
-      label = 'N';
-      isMain = true;
-    } else if (deg === 45) label = 'NE';
-    else if (deg === 90) {
-      label = 'E';
-      isMain = true;
-    } else if (deg === 135) label = 'SE';
-    else if (deg === 180) {
-      label = 'S';
-      isMain = true;
-    } else if (deg === 225) label = 'SW';
-    else if (deg === 270) {
-      label = 'W';
-      isMain = true;
-    } else if (deg === 315) label = 'NW';
+    if (deg === 0) { label = 'N'; isMain = true; } 
+    else if (deg === 45) label = 'NE';
+    else if (deg === 90) { label = 'E'; isMain = true; } 
+    else if (deg === 135) label = 'SE';
+    else if (deg === 180) { label = 'S'; isMain = true; } 
+    else if (deg === 225) label = 'SW';
+    else if (deg === 270) { label = 'W'; isMain = true; } 
+    else if (deg === 315) label = 'NW';
 
     markers.push({ deg, label, isMain });
   }
-
-  const currentHeading = Math.round(heading);
-  const cardinalText = getCardinalDirection(currentHeading);
 
   return (
     <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-1.5 flex flex-col justify-between select-none relative overflow-hidden backdrop-blur-sm">
@@ -97,22 +87,22 @@ export const Compass: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => 
         )}
       </div>
 
-      {/* Fita Deslizante da Bússola (Layout Original) */}
+      {/* Compass Dial */}
       <div className="relative w-full h-10 my-auto bg-slate-950/70 rounded border border-slate-800/80 overflow-hidden flex items-center">
-        {/* Marcador Central Fixo */}
+        {/* Fixed Center Indicator */}
         <div className="absolute left-1/2 top-0 -translate-x-1/2 w-0.5 h-full bg-cyan-400 z-20 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
         <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-0.5 text-cyan-400 text-[8px] z-20">▼</div>
 
-        {/* Graduação e Letras */}
+        {/* Compass Markers */}
         <div className="w-full h-full relative">
           {hasData &&
             markers.map((m) => {
-              let diff = heading - m.deg;
+              let diff = currentHeading - m.deg;
               while (diff < -180) diff += 360;
               while (diff > 180) diff -= 360;
 
               const pxOffset = diff * 1.8;
-              const leftPx = 72 + pxOffset; // Centro do slot
+              const leftPx = 72 + pxOffset; // Slot Center Offset
 
               if (leftPx < -20 || leftPx > 160) return null;
 

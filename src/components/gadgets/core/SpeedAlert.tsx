@@ -8,29 +8,29 @@ import { useTelemetryEvents } from '@/contexts/TelemetryContext';
 export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
   const { onEvent, getSnapshot } = useTelemetryEvents();
 
-  // Valor inicial do limite de velocidade (em km/h)
+  // Initial speed limit value from telemetry snapshot (converted to km/h)
   const initialData = getSnapshot();
   const [displayedLimit, setDisplayedLimit] = useState<number>(initialData?.navigation.speedLimit ? Math.round(initialData.navigation.speedLimit * 3.6) : 0);
   const [animPhase, setAnimPhase] = useState<'idle' | 'exit' | 'enter'>('idle');
 
-  // Animação em 2 etapas: Encolher -> Trocar Valor -> Expansão com Bounce
+  // Animate speed limit change with a bounce effect
   const animateLimitChange = (newLimit: number) => {
     // 1. Fase de Encolhimento (Shrink / Exit)
     setAnimPhase('exit');
 
-    // 2. Troca o número quando está invisível (150ms) e dispara a expansão com Bounce (Enter)
+    // Change the displayed limit after the shrink animation (150ms)
     setTimeout(() => {
       setDisplayedLimit(newLimit);
       setAnimPhase('enter');
 
-      // 3. Estabiliza no tamanho final após o efeito de bounce (350ms)
+      // Stabilize the animation phase back to idle after the enter animation (350ms)
       setTimeout(() => {
         setAnimPhase('idle');
       }, 350);
     }, 150);
   };
 
-  // --- MODO DEMO: Alterna entre 80 km/h, 60 km/h e 110 km/h ---
+  // DEMO MODE: Simulate speed limit changes every 4 seconds
   useEffect(() => {
     if (!isDemoMode) return;
 
@@ -57,17 +57,17 @@ export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
     return () => unsubscribe();
   }, [isDemoMode, onEvent]);
 
-  // Estilização dinâmica por fase da animação
+  // Determine animation classes based on the current animation phase
   let animClasses = 'scale-100 opacity-100 shadow-black/50 border-red-600';
 
   if (animPhase === 'exit') {
-    // Encolhe até sumir no ponto central (150ms)
+    // Shrink and fade out with a red border before changing the limit
     animClasses = 'scale-0 opacity-0 border-red-600 transition-all duration-150 ease-in';
   } else if (animPhase === 'enter') {
-    // Surge expandindo além do tamanho normal com brilho e efeito mola/bounce
+    // Pop/Bounce effect when the new limit is displayed
     animClasses = 'scale-110 opacity-100 border-red-500 shadow-[0_0_35px_rgba(239,68,68,0.95)] transition-all duration-350 ease-[cubic-bezier(0.34,1.56,0.64,1)]';
   } else if (animPhase === 'idle' && displayedLimit > 0) {
-    // Retorna ao tamanho padrão (100%) suavemente
+    // Default state for the speed limit display
     animClasses = 'scale-100 opacity-100 shadow-black/50 border-red-600 transition-all duration-200 ease-out';
   }
 
@@ -80,16 +80,16 @@ export const SpeedAlert: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
         </span>
       )}
 
-      {/* Placa de Trânsito com Efeito Shrink & Pop/Bounce */}
+      {/* Speed Limit Display */}
       <div
         className={`w-28 h-28 rounded-full bg-white border-[7px] flex flex-col items-center justify-center shadow-lg transform origin-center ${animClasses}`}
       >
-        {/* Valor do Limite */}
+        {/* Limit Value */}
         <span className="text-4xl font-black text-slate-900 tracking-tighter leading-none font-sans">
           {displayedLimit > 0 ? displayedLimit.toFixed(0) : '--'}
         </span>
 
-        {/* Unidade */}
+        {/* Unit */}
         <span className="text-[10px] font-extrabold text-slate-500 tracking-wider uppercase mt-0.5 font-sans">
           km/h
         </span>
