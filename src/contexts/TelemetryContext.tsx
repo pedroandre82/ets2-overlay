@@ -58,7 +58,7 @@ export const TelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
    */
   const getSnapshot = useCallback(() => {
     if (!lastDataRef.current) {
-      console.warn('[TelemetrySnapshot] ⚠️ getSnapshot() called before the first telemetry packet was received.');
+      // console.warn('[TelemetrySnapshot] ⚠️ getSnapshot() called before the first telemetry packet was received.');
     }
     return lastDataRef.current;
   }, []);

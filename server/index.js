@@ -1,5 +1,5 @@
 // server/index.js
-// const { WebSocketServer } = require('ws');
+
 import { WebSocketServer } from 'ws';
 import { truckSimTelemetry, getData } from 'trucksim-telemetry';
 

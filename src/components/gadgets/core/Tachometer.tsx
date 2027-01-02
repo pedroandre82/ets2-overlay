@@ -1,234 +1,395 @@
+// src/components/gadgets/core/Tachometer.tsx
+
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { GadgetProps } from '@/types/gadget';
-import { NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
 import { getTruckSpec, TruckGaugeProfile } from '@/config/truckSpecs';
+import { useTelemetryData } from '@/contexts/TelemetryContext';
+import { NormalizedTelemetryData } from '@/adapters/telemetryAdapter';
 
-interface TachometerData {
+// Ratio threshold to identify crawler gears (super-reduced gears)
+const CRAWLER_RATIO_THRESHOLD = 17.0;
+
+// Ratio threshold to identify overdrive top gear (< 1.0 ratio)
+const OVERDRIVE_RATIO_THRESHOLD = 1.0;
+
+interface TachometerState {
   engineRpm: number;
-  engineRpmMax: number;
-  motorBrake: boolean;
-  truckId: string;
-  truckBrandId: string;
+  gearDashboard: number;
+  shifterType: string;
+  totalGearsReverse: number;
+  totalCrawlerGears: number;
+  totalGearsForward: number;
+  hasOverdrive: boolean;
 }
 
-export const Tachometer: React.FC<GadgetProps> = ({ isDemoMode = false, data }) => {
-  // Estado para simulação no Modo DEMO (Oscila o RPM de 600 a 2300)
-  const [demoState, setDemoState] = useState<TachometerData>({
-    engineRpm: 1250,
-    engineRpmMax: 2500,
-    motorBrake: false,
-    truckId: 'vehicle.volvo.fh_2024',
-    truckBrandId: 'volvo',
+interface FormattedGear {
+  label: string;
+  colorClass: string;
+}
+
+/**
+ * Formats gear number into human-readable dashboard string (e.g., 'N', 'R1', 'C1', 'OD', '12').
+ * @param gear - The gear number from telemetry data.
+ * @param shifterType - The type of shifter (e.g., 'automatic', 'manual').
+ * @param totalGearsReverse - Total number of reverse gears available.
+ * @param totalCrawlerGears - Total number of crawler gears available.
+ * @param totalGearsForward - Total number of forward gears available.
+ * @param hasOverdrive - Indicates if the truck has an overdrive gear.
+ * @return Formatted gear string for display on the dashboard.
+ */
+const formatGearDisplay = (
+  gear: number, 
+  shifterType: string, 
+  totalGearsReverse: number, 
+  totalCrawlerGears: number,
+  totalGearsForward: number, 
+  hasOverdrive: boolean
+): FormattedGear => {
+  if (gear === 0) return { 
+    label: 'N', 
+    colorClass: 'text-slate-400 drop-shadow-[0_0_1px_rgba(148,163,184,0.3)]'
+  };
+  
+  if (gear < 0) return {
+    label: `R${totalGearsReverse > 1 ? Math.abs(gear) : ''}`,
+    colorClass: 'text-white drop-shadow-[0_0_1px_rgba(255,255,255,0.6)] animate-pulse',
+  };
+
+
+  if (gear > 0 && gear <= totalCrawlerGears) return {
+    label: `C${gear}`,
+    colorClass: 'text-amber-400 drop-shadow-[0_0_1px_rgba(251,191,36,0.5)] font-black',
+  };
+
+  if (gear === totalGearsForward && hasOverdrive) return {
+    label: 'OD',
+    colorClass: 'text-purple-400 drop-shadow-[0_0_1px_rgba(192,132,252,0.6)] font-black',
+  };
+
+  const isAutomatic = shifterType === 'automatic';
+
+  return {
+    label: `${isAutomatic ? 'A' : 'M'}${gear - totalCrawlerGears}`,
+    colorClass: isAutomatic
+      ? 'text-cyan-400 drop-shadow-[0_0_1px_rgba(34,211,238,0.5)] font-black'
+      : 'text-emerald-400 drop-shadow-[0_0_1px_rgba(52,211,153,0.5)] font-black',
+  };
+};
+
+export const Tachometer: React.FC<GadgetProps> = ({ isDemoMode = false }) => {
+  // Demo mode state simulation
+  const [demoState, setDemoState] = useState<TachometerState>({
+    engineRpm: 1200,
+    gearDashboard: 3,
+    shifterType: 'automatic',
+    totalGearsReverse: 4,
+    totalCrawlerGears: 1,
+    totalGearsForward: 4,
+    hasOverdrive: true
   });
 
+  // DEMO MODE Animation
   useEffect(() => {
     if (!isDemoMode) return;
 
-    let dir = 1;
     const interval = setInterval(() => {
       setDemoState((prev) => {
-        let nextRpm = prev.engineRpm + dir * 80;
-        if (nextRpm >= 2300) {
-          nextRpm = 2300;
-          dir = -1;
-        } else if (nextRpm <= 600) {
-          nextRpm = 600;
-          dir = 1;
+        let nextRpm = prev.engineRpm + 100;
+        let nextGear = prev.gearDashboard;
+
+        if (nextRpm >= 2900) {
+          nextRpm = 200;
+          nextGear = prev.gearDashboard >= 4 ? -2 : (prev.gearDashboard + 1);
         }
+
         return {
           ...prev,
           engineRpm: nextRpm,
-          motorBrake: nextRpm > 1800,
+          gearDashboard: nextGear,
         };
       });
-    }, 150);
+    }, 100);
 
     return () => clearInterval(interval);
   }, [isDemoMode]);
 
+  // -- REAL TELEMETRY DATA --
+  const { data } = useTelemetryData();
   const telemetryData = data as NormalizedTelemetryData | undefined;
+  const truck = telemetryData?.truck;
 
-  const currentData: TachometerData = isDemoMode
+  const crawlerCount = useMemo(() => {
+    const ratios = truck?.gearRatiosForward ?? [];
+    if (ratios.length === 0) return 0;
+    let count = 0;
+    for (const ratio of ratios) {
+      if (ratio > CRAWLER_RATIO_THRESHOLD) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  }, [truck?.gearRatiosForward]);
+
+  const hasOverdrive = useMemo(() => {
+    const ratios = truck?.gearRatiosForward ?? [];
+    if (ratios.length === 0) return false;
+    const lastRatio = ratios[ratios.length - 1];
+    return lastRatio < OVERDRIVE_RATIO_THRESHOLD;
+  }, [truck?.gearRatiosForward]);
+
+  const currentData: TachometerState = isDemoMode
     ? demoState
     : {
-        engineRpm: Math.round(telemetryData?.truck?.engineRpm ?? 0),
-        engineRpmMax: telemetryData?.truck?.engineRpmMax ?? 2500,
-        motorBrake: telemetryData?.truck?.motorBrake ?? false,
-        truckId: telemetryData?.truck?.id ?? '',
-        truckBrandId: telemetryData?.truck?.brandId ?? '',
-      };
+      engineRpm: Math.round(truck?.engineRpm ?? 0),
+      gearDashboard: truck?.gearDashboard ?? 0,
+      shifterType: truck?.shifterType ?? 'automatic',
+      totalGearsReverse: truck?.gearsReverse ?? 1,
+      totalCrawlerGears: crawlerCount,
+      totalGearsForward: truck?.gears ?? 4,
+      hasOverdrive: hasOverdrive,
+    }
 
-  // Carrega as configurações do caminhão atual
-  const spec: TruckGaugeProfile = getTruckSpec(currentData.truckId, currentData.truckBrandId);
-  const maxRpmScale = spec.rpmMaxGauge;
+  // Get specs profile for active truck
+  const spec: TruckGaugeProfile = getTruckSpec(truck?.id, truck?.brandId);
 
-  // Geometria do Mostrador Circular SVG (Centro em 80, 72, Raio 54)
-  const cx = 80;
-  const cy = 72;
-  const radius = 54;
-  const startAngleGauge = -120; // 0 RPM (canto inferior esquerdo)
-  const totalAngleSpan = 240;  // Ângulo total de varredura
+  // Calculate maxGaugeRpm (rounds up to the next 500 step)
+  const rawEngineRpmMax = truck?.engineRpmMax || 2500;
+  const maxGaugeRpm = (Math.floor(rawEngineRpmMax / 500) + 1) * 500; // Round up to nearest 500 RPM for gauge scale
 
-  // Converte RPM em ângulo de rotação em graus (-120° até +120°)
+  // SVG Geometry constants 
+  const cx = 100; const cy = 100; const radius = 90; 
+  const startAngle = -120; // 0 RPM angle 
+  const totalSpan = 240; // Sweep angle span
+  const gaugeWidth = 16; // Width of the gauge arc
+
+  // Non-linear rpmToAngle conversion
+  const upperZoneStart = maxGaugeRpm - 500;
+  const degreesPerInterval = totalSpan / ((maxGaugeRpm - 1000) / 100 + 4) // 2 steps at the beggining + Main zone steps + 2 steps at the end
+
+  /**
+   * Converts RPM value to SVG angle degrees
+   * @param rpm - The RPM value to convert.
+   * @returns The corresponding angle in degrees for the SVG gauge.
+   */
   const rpmToAngle = (rpm: number) => {
-    const clampedRpm = Math.min(maxRpmScale, Math.max(0, rpm));
-    return startAngleGauge + (clampedRpm / maxRpmScale) * totalAngleSpan;
+    const clampedRpm = Math.min(maxGaugeRpm, Math.max(0, rpm));
+
+    // 0-500rpm zone; 250rpm steps
+    if (clampedRpm <= 500) {
+      return startAngle + (clampedRpm / 250) * degreesPerInterval;
+    }
+
+    // Main zone; 1000-UpperZoneStart; 100rpm steps
+    if (clampedRpm <= upperZoneStart) {
+      return startAngle + (2 + (clampedRpm - 500) / 100) * degreesPerInterval;
+    }
+
+    // Upper zone; UpperZoneStart-MaxGaugeRpm; 250rpm steps
+    return startAngle + (2 + ((upperZoneStart - 500) / 100) + (clampedRpm - upperZoneStart) / 250) * degreesPerInterval;
   };
 
-  // Função auxiliar para desenhar arcos SVG
-  const describeArc = (startAng: number, endAng: number, arcRadius: number) => {
-    const startRad = (startAng * Math.PI) / 180;
-    const endRad = (endAng * Math.PI) / 180;
+  /**
+   * SVG arc path generator helper.
+   */
+  const describeArc = (startDeg: number, endDeg: number, arcRadius: number) => {
+    const startRad = (startDeg * Math.PI) / 180;
+    const endRad = (endDeg * Math.PI) / 180;
 
     const startX = cx + arcRadius * Math.sin(startRad);
     const startY = cy - arcRadius * Math.cos(startRad);
     const endX = cx + arcRadius * Math.sin(endRad);
     const endY = cy - arcRadius * Math.cos(endRad);
 
-    const largeArcFlag = endAng - startAng > 180 ? 1 : 0;
+    const largeArcFlag = endDeg - startDeg > 180 ? 1 : 0;
     return `M ${startX} ${startY} A ${arcRadius} ${arcRadius} 0 ${largeArcFlag} 1 ${endX} ${endY}`;
   };
 
-  // Ângulos das zonas coloridas
-  const greenStart = rpmToAngle(spec.greenZoneMin);
-  const greenEnd = rpmToAngle(spec.greenZoneMax);
-  const redlineStart = rpmToAngle(spec.redlineMin);
-  const redlineEnd = rpmToAngle(maxRpmScale);
-
-  // Ângulo atual do ponteiro
   const needleAngle = rpmToAngle(currentData.engineRpm);
   const isInRedline = currentData.engineRpm >= spec.redlineMin;
-  const isInGreenZone =
-    currentData.engineRpm >= spec.greenZoneMin && currentData.engineRpm <= spec.greenZoneMax;
 
-  // Marcas Numéricas da Escala (de 500 em 500 RPM)
-  const ticks = [0, 500, 1000, 1500, 2000, 2500];
+  // Generate ticks every 100 RPM (major ticks every 500 RPM)
+  interface Tick {
+    rpm: number;
+    isMajor: boolean;
+  }
+
+  const ticks: Tick[] = [];
+
+  // Zone 1: 0-500 RPM (2 ticks)
+  for (let rpm = 0; rpm < 500; rpm += 250) {
+    ticks.push({ rpm, isMajor: rpm % 500 === 0 });
+  }
+
+  // Zone 2: 500-UpperZoneStart (100 RPM steps)
+  for (let rpm = 500; rpm < upperZoneStart; rpm += 100) {
+    ticks.push({ rpm, isMajor: rpm % 500 === 0 });
+  }
+
+  // Zone 3: UpperZoneStart-MaxGaugeRpm (250 RPM steps)
+  for (let rpm = upperZoneStart; rpm <= maxGaugeRpm; rpm += 250) {
+    ticks.push({ rpm, isMajor: rpm % 500 === 0 });
+  }
+
+  const gearFormatted = formatGearDisplay(
+    currentData.gearDashboard,
+    currentData.shifterType,
+    currentData.totalGearsReverse,
+    currentData.totalCrawlerGears,
+    currentData.totalGearsForward,
+    currentData.hasOverdrive
+  );
 
   return (
-    <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-1.5 flex flex-col justify-between select-none relative overflow-hidden backdrop-blur-sm font-mono">
-      {/* Badge DEMO */}
+    <div className="w-full h-full bg-slate-900/80 border border-slate-700/60 rounded p-1 flex flex-col justify-between select-none relative overflow-hidden backdrop-blur-sm font-mono">
+      {/* DEMO Mode Badge */}
       {isDemoMode && (
         <span className="absolute top-1 right-1 text-[7px] font-bold bg-amber-500/20 text-amber-400 px-1 rounded border border-amber-500/30 z-10">
           DEMO
         </span>
       )}
 
-      {/* Rótulo Superior */}
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[7px] font-bold tracking-wider text-slate-400 uppercase">RPM x100</span>
-        {currentData.motorBrake && (
-          <span className="text-[7px] font-bold bg-amber-500/20 text-amber-400 px-1 rounded border border-amber-500/40 animate-pulse">
-            ENG BRAKE
-          </span>
-        )}
-      </div>
-
-      {/* Mostrador SVG Principal */}
-      <div className="relative w-full h-[115px] flex items-center justify-center">
-        <svg viewBox="0 0 160 145" className="w-full h-full">
-          {/* 1. Trilho de Fundo da Escala */}
+      {/* Main Tachometer SVG Gauge */}
+      <div className="relative flex items-center justify-center">
+        <svg viewBox="0 0 200 155" className="w-full h-full overflow-visible">
+          {/* 1. Track Base Arc */}
           <path
-            d={describeArc(startAngleGauge, startAngleGauge + totalAngleSpan, radius)}
+            d={describeArc(startAngle, startAngle + totalSpan, radius)}
             fill="none"
             stroke="#1e293b"
-            strokeWidth="6"
-            strokeLinecap="round"
+            strokeWidth={gaugeWidth}
+            strokeLinecap="butt"
           />
 
-          {/* 2. Faixa Verde Econômica */}
-          <path
-            d={describeArc(greenStart, greenEnd, radius)}
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="6"
-            strokeOpacity="0.85"
-          />
+          {/* 2. Optional Green Economic Zone */}
+          {spec.greenZone && (
+            <path
+              d={describeArc(
+                rpmToAngle(spec.greenZone.min),
+                rpmToAngle(spec.greenZone.max),
+                radius
+              )}
+              fill="none"
+              stroke="#10b981"
+              strokeWidth={gaugeWidth - 4}
+              strokeOpacity="0.9"
+            />
+          )}
 
-          {/* 3. Faixa Vermelha (Redline) */}
+          {/* 3. Optional Blue Engine Brake Zone */}
+          {spec.blueZone && (
+            <path
+              d={describeArc(
+                rpmToAngle(spec.blueZone.min),
+                rpmToAngle(spec.blueZone.max),
+                radius
+              )}
+              fill="none"
+              stroke="#06b6d4"
+              strokeWidth={gaugeWidth - 4}
+              strokeOpacity="0.9"
+            />
+          )}
+
+          {/* 4. Mandatory Redline Zone */}
           <path
-            d={describeArc(redlineStart, redlineEnd, radius)}
+            d={describeArc(
+              rpmToAngle(spec.redlineMin),
+              startAngle + totalSpan,
+              radius
+            )}
             fill="none"
             stroke="#ef4444"
-            strokeWidth="6"
-            strokeOpacity="0.85"
+            strokeWidth={gaugeWidth - 4}
+            strokeOpacity="0.9"
           />
 
-          {/* 4. Marcas e Números (0, 5, 10, 15, 20, 25) */}
+          {/* 5. Gauge Ticks & Printed Numbers (500 to 2500 RPM) */}
           {ticks.map((val) => {
-            if (val > maxRpmScale) return null;
-            const ang = rpmToAngle(val);
+            const ang = rpmToAngle(val.rpm);
             const rad = (ang * Math.PI) / 180;
+            const isMajor = val.isMajor;
 
-            const tickInnerR = radius - 8;
-            const tickOuterR = radius - 4;
-            const labelR = radius - 16;
+            const innerR = isMajor ? radius - gaugeWidth / 1.5 : radius - gaugeWidth / 2;
+            const outerR = radius - 2;
+            const labelR = radius - gaugeWidth * 1.9;
 
-            const x1 = cx + tickInnerR * Math.sin(rad);
-            const y1 = cy - tickInnerR * Math.cos(rad);
-            const x2 = cx + tickOuterR * Math.sin(rad);
-            const y2 = cy - tickOuterR * Math.cos(rad);
+            const x1 = cx + innerR * Math.sin(rad);
+            const y1 = cy - innerR * Math.cos(rad);
+            const x2 = cx + outerR * Math.sin(rad);
+            const y2 = cy - outerR * Math.cos(rad);
 
             const lx = cx + labelR * Math.sin(rad);
             const ly = cy - labelR * Math.cos(rad);
 
+            // Only print numbers within [rpmMinLabel, rpmMaxLabel]
+            const shouldPrintLabel = isMajor && val.rpm >= 500 && val.rpm <= maxGaugeRpm - 500;
+
             return (
-              <g key={val}>
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#94a3b8" strokeWidth="1.5" />
-                <text
-                  x={lx}
-                  y={ly + 3}
-                  textAnchor="middle"
-                  className="fill-slate-400 text-[8px] font-bold font-mono"
-                >
-                  {val / 100}
-                </text>
+              <g key={val.rpm}>
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={isMajor ? '#94a3b8' : '#475569'}
+                  strokeWidth={isMajor ? '3' : '2'}
+                />
+                {shouldPrintLabel && (
+                  <text
+                    x={lx}
+                    y={ly + 3}
+                    textAnchor="middle"
+                    className="fill-slate-500 text-[17px] font-bold font-mono"
+                  >
+                    {val.rpm / 100}
+                  </text>
+                )}
               </g>
             );
           })}
 
-          {/* 5. Agulha do Conta-Giros */}
+          {/* Subtitle Label under Needle Origin */}
+          <text
+            x={cx}
+            y={cy + 30}
+            textAnchor="middle"
+            className="fill-slate-500 text-[14px] font-bold tracking-widest"
+          >
+            <tspan x={cx} fontSize={"15px"}>RPM</tspan>
+            <tspan x={cx} dy="1.4em">x100</tspan>
+          </text>
+
+          {/* 6. Rotating Needle (Triangular tapered shape) */}
           <g
             style={{
               transform: `rotate(${needleAngle}deg)`,
               transformOrigin: `${cx}px ${cy}px`,
-              transition: 'transform 0.15s ease-out',
+              transition: 'transform 0.08s ease-out',
             }}
           >
-            {/* Corpo da Agulha */}
-            <line
-              x1={cx}
-              y1={cy}
-              x2={cx}
-              y2={cy - (radius - 6)}
-              stroke={isInRedline ? '#ef4444' : '#ffffff'}
-              strokeWidth="2.5"
-              strokeLinecap="round"
+            <polygon
+              points={`${cx - 2.5},${cy + 5} ${cx + 2.5},${cy + 5} ${cx},${cy - (radius - 5)}`}
+              fill={isInRedline ? '#ef4444' : '#00e5ff'}
             />
           </g>
 
-          {/* 6. Centro do Mostrador / Pino Central */}
-          <circle cx={cx} cy={cy} r="6" className="fill-slate-800 stroke-slate-500" strokeWidth="2" />
+          {/* Central Pivot Pin */}
+          <circle cx={cx} cy={cy} r="6" className="fill-slate-900 stroke-slate-600" strokeWidth="2" />
           <circle cx={cx} cy={cy} r="2" className="fill-cyan-400" />
         </svg>
 
-        {/* Leitura Numérica Digital no Centro-Inferior */}
-        <div className="absolute bottom-0 text-center flex flex-col items-center">
-          <span
-            className={`text-base font-black leading-none ${
-              isInRedline
-                ? 'text-red-400 animate-pulse'
-                : isInGreenZone
-                ? 'text-emerald-400'
-                : 'text-slate-100'
-            }`}
-          >
-            {currentData.engineRpm}
-          </span>
-          <span className="text-[7px] text-slate-400 font-bold uppercase mt-0.5">RPM</span>
-        </div>
       </div>
-    </div>
+
+      {/* Gear Display */}
+      <div className="flex justify-center items-center mt-0 pb-1">
+        <span className={`text-xl font-black tracking-wider font-mono ${gearFormatted.colorClass}`}>
+          {gearFormatted.label}
+        </span>
+      </div>
+    </div>    
   );
 };
